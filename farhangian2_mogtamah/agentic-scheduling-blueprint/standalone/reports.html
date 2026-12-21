@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>گزارش‌ها — خانه معلم</title>
+<style>
+  @font-face { font-family: 'Vazir'; src: url('fonts/Vazir.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+  :root {
+    --dark: #003322; --emerald: #00c9a1; --dark2: #001f19;
+    --cream: #f8f5f0; --white: #ffffff; --text: #1f2b26;
+    --text-dim: #6b7a70; --border: #dde3e0; --error: #b22d00;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font-family: 'Vazir', system-ui, sans-serif; direction: rtl; color: var(--text); background: var(--cream); }
+
+  .topbar { background: linear-gradient(180deg, var(--dark) 0%, var(--dark2) 100%); color: var(--white); padding: 1rem 1.5rem; }
+  .topbar-inner { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: .7rem; }
+  .brand svg { width: 42px; height: 42px; flex: 0 0 auto; }
+  .brand-title { font-size: 1.05rem; font-weight: 800; }
+  .brand-sub { font-size: .78rem; color: #b8c9c4; margin-top: .15rem; }
+  .btn-back {
+    display: inline-block; text-decoration: none; color: var(--white);
+    border: 1px solid rgba(255,255,255,.35); border-radius: 10px;
+    padding: .55rem 1.1rem; font-size: .85rem; font-weight: 700;
+  }
+  .btn-back:hover { background: rgba(255,255,255,.12); }
+  .btn-back:focus-visible { outline: 2.5px solid var(--emerald); outline-offset: 2px; }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 1.8rem 1.5rem 3rem; }
+  .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.1rem; }
+  h1 { font-size: 1.35rem; margin: 0 0 .3rem; font-weight: 800; color: var(--dark); }
+  .page-sub { margin: 0; font-size: .82rem; color: var(--text-dim); }
+
+  .toolbar { display: flex; align-items: flex-end; gap: .7rem; flex-wrap: wrap; }
+  .date-field { display: flex; flex-direction: column; gap: .3rem; }
+  .date-field label { font-size: .76rem; color: var(--text-dim); font-weight: 600; }
+  .date-row { display: flex; gap: .4rem; }
+  .date-row input {
+    width: 140px; padding: .6rem .7rem; border: 1px solid var(--border); border-radius: 10px;
+    font-family: inherit; font-size: .9rem; text-align: center; background: var(--white); color: var(--text);
+  }
+  .date-row input:focus { outline: none; border-color: var(--emerald); box-shadow: 0 0 0 2.5px rgba(0, 201, 161, .18); }
+  .date-row button {
+    border: 1px solid var(--border); background: var(--white); border-radius: 10px;
+    padding: 0 .8rem; cursor: pointer; font-size: 1rem; color: var(--text-dim);
+  }
+  .date-row button:hover { border-color: var(--emerald); color: #0a7a5d; }
+  .btn-print {
+    background: var(--dark); color: var(--white); border: none; border-radius: 11px;
+    padding: .7rem 1.3rem; font-family: inherit; font-size: .88rem; font-weight: 800; cursor: pointer;
+  }
+  .btn-print:hover { filter: brightness(1.1); }
+  .btn-print:focus-visible, .date-row button:focus-visible { outline: 2.5px solid var(--emerald); outline-offset: 2px; }
+  .btn-export {
+    background: var(--emerald); color: var(--dark); border: none; border-radius: 11px;
+    padding: .7rem 1.3rem; font-family: inherit; font-size: .88rem; font-weight: 800; cursor: pointer;
+  }
+  .btn-export:hover { filter: brightness(.96); }
+  .btn-export:focus-visible { outline: 2.5px solid var(--dark); outline-offset: 2px; }
+  .btn-danger {
+    background: #b22d00; color: var(--white); border: none; border-radius: 11px;
+    padding: .7rem 1.2rem; font-family: inherit; font-size: .86rem; font-weight: 800; cursor: pointer;
+  }
+  .btn-danger:hover { filter: brightness(1.12); }
+  .btn-danger:focus-visible { outline: 2.5px solid #ffb4a0; outline-offset: 2px; }
+  .btn-clear-all {
+    display: block; margin: 1.6rem auto 0; background: none; border: none;
+    color: #8a8a86; cursor: pointer; font-family: inherit; font-size: .76rem;
+    text-decoration: underline; padding: .4rem .6rem;
+  }
+  .btn-clear-all:hover { color: var(--error); }
+  .btn-clear-all:focus-visible { outline: 2.5px solid var(--emerald); outline-offset: 2px; }
+
+  .toast {
+    position: fixed; inset-inline: 0; bottom: 1.2rem; margin: 0 auto; width: fit-content; max-width: 90vw;
+    background: var(--dark); color: var(--white); border-radius: 12px; padding: .8rem 1.3rem;
+    font-size: .86rem; font-weight: 700; box-shadow: 0 10px 30px rgba(0, 51, 34, .28);
+    opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .22s, transform .22s;
+    z-index: 60;
+  }
+  .toast.is-visible { opacity: 1; transform: translateY(0); }
+
+  .tabs { display: flex; gap: .5rem; margin: 1.2rem 0 1rem; flex-wrap: wrap; }
+  .tab {
+    border: 1px solid var(--border); background: var(--white); color: var(--text-dim);
+    border-radius: 999px; padding: .5rem 1.1rem; font-family: inherit; font-size: .84rem; font-weight: 700; cursor: pointer;
+  }
+  .tab.is-active { background: var(--dark); border-color: var(--dark); color: var(--white); }
+  .tab:disabled { opacity: .6; cursor: default; }
+  .tab:focus-visible { outline: 2.5px solid var(--emerald); outline-offset: 2px; }
+  .tab-msg { font-size: .78rem; color: #8a5a00; min-height: 1.1em; margin-bottom: .4rem; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.2rem; }
+  .stat-card { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 1rem; }
+  .stat-label { font-size: .78rem; color: var(--text-dim); font-weight: 600; }
+  .stat-value { font-size: 1.4rem; font-weight: 800; color: var(--dark); margin-top: .45rem; }
+  .stat-value.revenue { color: #0a7a5d; }
+  .stat-value.cost { color: #94450a; }
+  .stat-card.is-cost { background: #fff8f2; border-color: #f6d4b4; }
+  .stat-card.is-profit { background: #f4fbf8; border-color: #b6ead6; }
+  .stat-card.is-loss { background: #fdf1ee; border-color: #f2c5b8; }
+  .stat-card.is-loss .stat-value { color: #b22d00; }
+  .stat-card.is-profit .stat-value { color: #0a6b4f; }
+
+  .card { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem; margin-bottom: 1.1rem; }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; margin-bottom: .8rem; flex-wrap: wrap; }
+  .card h2 { font-size: .98rem; margin: 0; font-weight: 800; color: var(--dark); }
+  .card-count { font-size: .76rem; color: var(--text-dim); }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .83rem; }
+  th { text-align: right; font-size: .73rem; color: var(--text-dim); font-weight: 700; padding: .55rem .5rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: .55rem .5rem; border-bottom: 1px solid #f0f3f1; vertical-align: top; }
+  tbody tr:last-child td { border-bottom: none; }
+  td.name-cell { font-weight: 700; color: var(--text); white-space: nowrap; }
+  td.num { white-space: nowrap; }
+  td.strong { font-weight: 800; color: var(--dark); }
+  .empty { font-size: .82rem; color: var(--text-dim); padding: .8rem 0; }
+  .empty[hidden] { display: none; }
+
+  /* رنگ‌بندی وضعیت‌ها */
+  .status-badge { display: inline-block; border-radius: 999px; padding: .14rem .55rem; font-size: .7rem; font-weight: 800; white-space: nowrap; }
+  .status-paid { background: #dff7ee; color: #0a6b4f; border: 1px solid #b6ead6; }
+  .status-stay { background: #fdeee0; color: #94450a; border: 1px solid #f6d4b4; }
+  .status-cleaning { background: #fdf1cf; color: #8a5a00; border: 1px solid #efdca6; }
+  .pay-method-badge { display: inline-block; border-radius: 999px; padding: .14rem .55rem; font-size: .7rem; font-weight: 800; white-space: nowrap; background: #eef1ef; color: #3d4a44; border: 1px solid #dde3e0; }
+  .pay-method-badge.is-check { background: #fdf1cf; color: #8a5a00; border-color: #efdca6; }
+  .pay-check-sub { display: block; font-size: .68rem; color: #8a5a00; margin-top: .2rem; }
+  .pay-note-sub { display: block; font-size: .68rem; color: var(--text-dim); margin-top: .2rem; max-width: 190px; }
+  .del-invoice-btn {
+    border: 1px solid #f0c9bb; background: #fbe9e2; color: var(--error);
+    border-radius: 8px; padding: .3rem .6rem; font-family: inherit; font-size: .72rem; font-weight: 700; cursor: pointer;
+    white-space: nowrap;
+  }
+  .del-invoice-btn:hover { background: #f7dcd1; }
+  .del-invoice-btn:focus-visible { outline: 2.5px solid var(--dark); outline-offset: 2px; }
+  tr.row-paid td { background: #f4fbf8; }
+  tr.row-stay td { background: #fff8f2; }
+  tr.row-cleaning td { background: #fffbea; }
+  tr.row-paid td:first-child { border-right: 3px solid #12b886; }
+  tr.row-stay td:first-child { border-right: 3px solid #f08c2e; }
+  tr.row-cleaning td:first-child { border-right: 3px solid #e0b525; }
+  .stat-card.is-occupied { background: #fff8f2; border-color: #f6d4b4; }
+  .stat-card.is-occupied .stat-value { color: #94450a; }
+  .stat-card.is-cleaning { background: #fffbea; border-color: #efdca6; }
+  .stat-card.is-cleaning .stat-value { color: #8a5a00; }
+  .stat-card.is-free { background: #f4fbf8; border-color: #b6ead6; }
+  .stat-card.is-free .stat-value { color: #0a6b4f; }
+  .stat-note { font-size: .72rem; font-weight: 700; margin-top: .35rem; }
+
+  .print-head { display: none; }
+
+  @media (max-width: 800px) {
+    .stats { grid-template-columns: 1fr; }
+  }
+
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    body { background: #fff; color: #000; }
+    .topbar, .no-print, .tabs, .tab-msg, #pageTitle { display: none !important; }
+    main { max-width: none; padding: 0; margin: 0; }
+    .print-head { display: block; margin-bottom: 8mm; border-bottom: 2px solid #000; padding-bottom: 3mm; }
+    .print-head h1 { color: #000; font-size: 16pt; margin: 0 0 2mm; }
+    .print-head p { margin: 0; font-size: 10pt; color: #000; }
+    .card { border: 1px solid #999; border-radius: 0; page-break-inside: avoid; margin-bottom: 5mm; }
+    .stat-card { border: 1px solid #999; border-radius: 0; }
+    .stats { gap: 3mm; }
+    .stat-value, .stat-value.revenue, .card h2, td.strong { color: #000; }
+    th { color: #000; border-bottom: 1px solid #000; background: #eee !important; }
+  }
+</style>
+<link rel="stylesheet" href="jalali-picker.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="12" y="14" width="96" height="92" rx="22" fill="#00261a" stroke="#1a3c35" stroke-width="2"/>
+        <path d="M24 58L60 30L96 58" stroke="#00c9a1" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="38" y="58" width="44" height="38" rx="4" fill="#e8f2f1"/>
+        <rect x="54" y="72" width="12" height="24" fill="#003322"/>
+        <path d="M48 54h24" stroke="#00c9a1" stroke-width="3"/>
+      </svg>
+      <div>
+        <div class="brand-title">خانه معلم</div>
+        <div class="brand-sub">گزارش‌ها</div>
+      </div>
+    </div>
+    <a class="btn-back" href="dashboard.html">بازگشت به داشبورد</a>
+  </div>
+</header>
+
+<main>
+  <div class="page-head">
+    <div>
+      <h1 id="pageTitle">دفتر روزانه</h1>
+      <p class="page-sub">گزارش تسویه‌ها و مشتریان حاضر در یک روز.</p>
+    </div>
+    <div class="toolbar no-print">
+      <div class="date-field">
+        <label for="reportDate">تاریخ گزارش</label>
+        <div class="date-row">
+          <input id="reportDate" type="text" inputmode="numeric" data-date="jalali" autocomplete="off" placeholder="۱۴۰۵/۰۹/۲۰" />
+          <button type="button" id="dateBtn" aria-label="باز کردن تقویم">📅</button>
+        </div>
+      </div>
+      <button type="button" class="btn-print" id="printBtn">🖨️ پرینت گزارش روزانه</button>
+      <button type="button" class="btn-export" id="exportBtn">📥 دانلود اکسل گزارش</button>
+      <button type="button" class="btn-danger" id="deleteDayBtn">🗑️ پاک کردن گزارش این روز</button>
+    </div>
+  </div>
+
+  <div class="print-head">
+    <h1>گزارش روزانه خانه معلم</h1>
+    <p id="printDate"></p>
+  </div>
+
+  <div class="tabs no-print" role="tablist" aria-label="نوع گزارش">
+    <button type="button" class="tab is-active" id="dailyTab" role="tab" aria-selected="true">گزارش روزانه</button>
+    <button type="button" class="tab" id="monthlyTab" role="tab" aria-selected="false">گزارش ماهانه</button>
+  </div>
+  <div class="tab-msg" id="tabMsg" role="status" aria-live="polite"></div>
+
+  <section class="stats" aria-label="آمار روز">
+    <div class="stat-card">
+      <div class="stat-label">کل درآمد تسویه‌شده</div>
+      <div class="stat-value revenue" id="statRevenue">۰ تومان</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">تعداد مهمان‌های تسویه‌شده</div>
+      <div class="stat-value" id="statGuests">۰ نفر</div>
+    </div>
+    <div class="stat-card" id="occupiedCard">
+      <div class="stat-label">سوئیت‌های در حال اقامت</div>
+      <div class="stat-value" id="statOccupied">۰ سوئیت</div>
+      <div class="stat-note" id="statOccupiedNote" hidden></div>
+    </div>
+    <div class="stat-card is-cost">
+      <div class="stat-label">کل هزینه‌های امروز</div>
+      <div class="stat-value cost" id="statCosts">۰ تومان</div>
+    </div>
+    <div class="stat-card is-profit" id="netCard">
+      <div class="stat-label">سود خالص</div>
+      <div class="stat-value" id="statNet">۰ تومان</div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="paidTitle">
+    <div class="card-head">
+      <h2 id="paidTitle">تسویه‌شده‌ها (مشتریان رفته)</h2>
+      <span class="card-count" id="paidCount">۰ فاکتور</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>نام مشتری</th>
+            <th>شماره تماس</th>
+            <th>نوع خدمات</th>
+            <th>مبلغ کل پرداختی</th>
+            <th>ساعت تسویه</th>
+            <th>روش پرداخت</th>
+            <th>وضعیت</th>
+            <th>حذف</th>
+          </tr>
+        </thead>
+        <tbody id="paidBody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="paidEmpty">در این تاریخ تسویه‌ای ثبت نشده است.</div>
+  </section>
+
+  <section class="card" aria-labelledby="stayTitle">
+    <div class="card-head">
+      <h2 id="stayTitle">در حال اقامت (مشتریان حاضر)</h2>
+      <span class="card-count" id="stayCount">۰ مشتری</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>نام مشتری</th>
+            <th>شماره تماس</th>
+            <th>سوئیت</th>
+            <th>تاریخ ورود</th>
+            <th>مبلغ تخمینی فعلی</th>
+            <th>وضعیت</th>
+          </tr>
+        </thead>
+        <tbody id="stayBody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="stayEmpty">مشتری در حال اقامت نیست.</div>
+  </section>
+
+  <section class="card" aria-labelledby="cleaningTitle">
+    <div class="card-head">
+      <h2 id="cleaningTitle">در حال نظافت</h2>
+      <span class="card-count" id="cleaningCount">۰ سوئیت</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>نام مشتری</th>
+            <th>شماره تماس</th>
+            <th>سوئیت</th>
+            <th>وضعیت</th>
+          </tr>
+        </thead>
+        <tbody id="cleaningBody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="cleaningEmpty">سوئیتی در حال نظافت نیست.</div>
+  </section>
+
+  <button type="button" class="btn-clear-all no-print" id="clearAllBtn">پاک کردن کل تاریخچه گزارش‌ها</button>
+</main>
+
+<div class="toast no-print" id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
+<script src="jalali-picker.js"></script>
+<script src="reports.js"></script>
+</body>
+</html>

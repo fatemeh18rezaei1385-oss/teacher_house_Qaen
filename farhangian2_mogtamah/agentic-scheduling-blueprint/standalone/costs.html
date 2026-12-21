@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مدیریت هزینه‌ها — خانه معلم</title>
+<style>
+  @font-face { font-family: 'Vazir'; src: url('fonts/Vazir.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+  :root {
+    --dark: #003322; --emerald: #00c9a1; --dark2: #001f19;
+    --cream: #f8f5f0; --white: #ffffff; --text: #1f2b26;
+    --text-dim: #6b7a70; --border: #dde3e0; --error: #b22d00;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font-family: 'Vazir', system-ui, sans-serif; direction: rtl; color: var(--text); background: var(--cream); }
+
+  .topbar { background: linear-gradient(180deg, var(--dark) 0%, var(--dark2) 100%); color: var(--white); padding: 1rem 1.5rem; }
+  .topbar-inner { max-width: 1000px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: .7rem; }
+  .brand svg { width: 42px; height: 42px; flex: 0 0 auto; }
+  .brand-title { font-size: 1.05rem; font-weight: 800; }
+  .brand-sub { font-size: .78rem; color: #b8c9c4; margin-top: .15rem; }
+  .btn-back {
+    display: inline-block; text-decoration: none; color: var(--white);
+    border: 1px solid rgba(255,255,255,.35); border-radius: 10px;
+    padding: .55rem 1.1rem; font-size: .85rem; font-weight: 700;
+  }
+  .btn-back:hover { background: rgba(255,255,255,.12); }
+  .btn-back:focus-visible { outline: 2.5px solid var(--emerald); outline-offset: 2px; }
+
+  main { max-width: 1000px; margin: 0 auto; padding: 1.8rem 1.5rem 3rem; }
+  .page-head { margin-bottom: 1.4rem; }
+  h1 { font-size: 1.35rem; margin: 0; font-weight: 800; color: var(--dark); }
+  .page-head p { margin: .3rem 0 0; font-size: .85rem; color: var(--text-dim); }
+
+  .card { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem; }
+  .card h2 { font-size: .98rem; margin: 0 0 .9rem; font-weight: 800; color: var(--dark); }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; }
+  .field { display: flex; flex-direction: column; gap: .3rem; }
+  .field.full { grid-column: 1 / -1; }
+  .field label { font-size: .78rem; font-weight: 700; color: var(--text-dim); }
+  .field input, .field select {
+    width: 100%; padding: .7rem .8rem; border: 1px solid var(--border); border-radius: 10px;
+    font-family: inherit; font-size: .9rem; color: var(--text); background: var(--white);
+  }
+  .field input:focus, .field select:focus {
+    outline: none; border-color: var(--emerald); box-shadow: 0 0 0 2.5px rgba(0, 201, 161, .18);
+  }
+  .date-row { display: flex; gap: .4rem; }
+  .date-row input { text-align: center; }
+  .date-row button {
+    border: 1px solid var(--border); background: var(--white); border-radius: 10px;
+    padding: 0 .8rem; cursor: pointer; font-size: 1rem; color: var(--text-dim);
+  }
+  .date-row button:hover { border-color: var(--emerald); color: #0a7a5d; }
+  .date-row button:focus-visible { outline: 2.5px solid var(--emerald); outline-offset: 2px; }
+  .row-actions { display: flex; gap: .35rem; flex-wrap: wrap; }
+  .edit-btn {
+    border: 1px solid #b6ead6; background: #f4fbf8; color: #0a6b4f;
+    border-radius: 8px; padding: .35rem .6rem; font-family: inherit; font-size: .75rem; font-weight: 700; cursor: pointer;
+    white-space: nowrap;
+  }
+  .edit-btn:hover { background: #e6faf3; }
+  .edit-btn:focus-visible { outline: 2.5px solid var(--dark); outline-offset: 2px; }
+
+  /* مودال */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0, 31, 25, .5);
+    display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 50;
+  }
+  .modal-backdrop[hidden] { display: none; }
+  .modal { background: var(--white); border-radius: 16px; width: 100%; max-width: 480px; max-height: 92vh; overflow: auto; padding: 1.25rem; }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .9rem; }
+  .modal-head h2 { font-size: 1.05rem; margin: 0; font-weight: 800; color: var(--dark); }
+  .modal-close {
+    background: transparent; border: 1px solid var(--border); border-radius: 8px;
+    width: 32px; height: 32px; font-size: 1.1rem; line-height: 1; cursor: pointer;
+    color: var(--text-dim); font-family: inherit;
+  }
+  .modal-close:hover { border-color: var(--emerald); color: var(--text); }
+  .modal-form .field { margin-bottom: .8rem; }
+  .modal-actions { display: flex; gap: .6rem; margin-top: .4rem; }
+  .modal-actions .btn-primary { flex: 1; }
+  .btn-ghost {
+    flex: 1; padding: .8rem; border-radius: 11px; border: none; background: #eef1ef; color: var(--text);
+    font-family: inherit; font-size: .9rem; font-weight: 700; cursor: pointer;
+  }
+  .btn-ghost:focus-visible { outline: 2.5px solid var(--dark); outline-offset: 2px; }
+
+  .submit-row { margin-top: 1rem; display: flex; gap: .7rem; flex-wrap: wrap; align-items: center; }
+  .btn-primary {
+    background: var(--emerald); color: var(--text); border: none; border-radius: 11px;
+    padding: .8rem 1.6rem; font-family: inherit; font-size: .92rem; font-weight: 800; cursor: pointer;
+  }
+  .btn-primary:hover { filter: brightness(.96); }
+  .btn-primary:focus-visible { outline: 2.5px solid var(--dark); outline-offset: 2px; }
+  .today-total { font-size: .82rem; color: var(--text-dim); font-weight: 700; }
+  .today-total b { color: #94450a; }
+
+  .list-section { margin-top: 1.6rem; }
+  .list-head { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; margin-bottom: .7rem; flex-wrap: wrap; }
+  .list-head h2 { margin: 0; font-size: 1rem; font-weight: 800; color: var(--dark); }
+  .list-count { font-size: .78rem; color: var(--text-dim); }
+
+  .table-wrap { background: var(--white); border: 1px solid var(--border); border-radius: 14px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; min-width: 620px; }
+  thead th { text-align: right; font-size: .75rem; font-weight: 700; color: var(--text-dim); padding: .75rem .8rem; background: #f2f5f3; white-space: nowrap; }
+  tbody td { padding: .7rem .8rem; border-top: 1px solid var(--border); vertical-align: top; }
+  tbody tr:hover { background: #fbfcfb; }
+  .num { white-space: nowrap; }
+  .amount { font-weight: 800; color: #94450a; white-space: nowrap; }
+  .desc { color: var(--text-dim); font-size: .8rem; }
+  .del-btn {
+    border: 1px solid #f0c9bb; background: #fbe9e2; color: var(--error);
+    border-radius: 8px; padding: .35rem .7rem; font-family: inherit; font-size: .75rem; font-weight: 700; cursor: pointer;
+  }
+  .del-btn:hover { background: #f7dcd1; }
+  .del-btn:focus-visible { outline: 2.5px solid var(--dark); outline-offset: 2px; }
+  .empty-row td { text-align: center; color: var(--text-dim); padding: 1.2rem; }
+
+  @media (max-width: 620px) {
+    .form-grid { grid-template-columns: 1fr; }
+  }
+</style>
+<link rel="stylesheet" href="jalali-picker.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="12" y="14" width="96" height="92" rx="22" fill="#00261a" stroke="#1a3c35" stroke-width="2"/>
+        <path d="M24 58L60 30L96 58" stroke="#00c9a1" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="38" y="58" width="44" height="38" rx="4" fill="#e8f2f1"/>
+        <rect x="54" y="72" width="12" height="24" fill="#003322"/>
+        <path d="M48 54h24" stroke="#00c9a1" stroke-width="3"/>
+      </svg>
+      <div>
+        <div class="brand-title">خانه معلم</div>
+        <div class="brand-sub">مدیریت هزینه‌ها</div>
+      </div>
+    </div>
+    <a class="btn-back" href="dashboard.html">بازگشت به داشبورد</a>
+  </div>
+</header>
+
+<main>
+  <div class="page-head">
+    <h1>مدیریت هزینه‌ها</h1>
+    <p>هزینه‌های روزانه خانه معلم را ثبت کنید. همه مبالغ به تومان است.</p>
+  </div>
+
+  <section class="card" aria-labelledby="formTitle">
+    <h2 id="formTitle">ثبت هزینه جدید</h2>
+    <form id="costForm" novalidate>
+      <div class="form-grid">
+        <div class="field">
+          <label for="costType">نوع هزینه</label>
+          <select id="costType" name="costType">
+            <option value="قبض آب">قبض آب</option>
+            <option value="قبض برق">قبض برق</option>
+            <option value="قبض گاز">قبض گاز</option>
+            <option value="قبض تلفن">قبض تلفن</option>
+            <option value="حقوق پرسنل">حقوق پرسنل</option>
+            <option value="تعمیرات">تعمیرات</option>
+            <option value="ضایعات و حمل">ضایعات و حمل</option>
+            <option value="بیمه">بیمه</option>
+            <option value="لوازم مصرفی">لوازم مصرفی</option>
+            <option value="سایر" selected>سایر</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="costAmount">مبلغ</label>
+          <input id="costAmount" name="costAmount" type="text" inputmode="numeric" data-money autocomplete="off" placeholder="۵۰۰٬۰۰۰" />
+        </div>
+        <div class="field">
+          <label for="costDate">تاریخ (شمسی)</label>
+          <div class="date-row">
+            <input id="costDate" name="costDate" type="text" inputmode="numeric" data-date="jalali" autocomplete="off" placeholder="۱۴۰۵/۰۹/۲۰" />
+            <button type="button" id="costDateBtn" aria-label="باز کردن تقویم">📅</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="costDesc">توضیحات</label>
+          <input id="costDesc" name="costDesc" type="text" autocomplete="off" placeholder="مثلاً قبض برق آبان" />
+        </div>
+      </div>
+
+      <div class="submit-row">
+        <button type="submit" class="btn-primary">ثبت هزینه</button>
+        <span class="today-total">جمع هزینه‌های امروز: <b id="todayTotal">۰ تومان</b></span>
+      </div>
+    </form>
+  </section>
+
+  <section class="list-section" aria-labelledby="listTitle">
+    <div class="list-head">
+      <h2 id="listTitle">هزینه‌های ثبت‌شده</h2>
+      <span class="list-count" id="costCount">۰ مورد</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>تاریخ</th>
+            <th>نوع هزینه</th>
+            <th>توضیحات</th>
+            <th>مبلغ</th>
+            <th>عملیات</th>
+          </tr>
+        </thead>
+        <tbody id="costBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<!-- مودال ویرایش هزینه -->
+<div class="modal-backdrop" id="editModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <div class="modal-head">
+      <h2 id="editTitle">ویرایش هزینه</h2>
+      <button type="button" class="modal-close" id="closeEditModal" aria-label="بستن">×</button>
+    </div>
+    <form id="editForm" class="modal-form" novalidate>
+      <div class="field">
+        <label for="editType">نوع هزینه</label>
+        <select id="editType">
+          <option value="قبض آب">قبض آب</option>
+          <option value="قبض برق">قبض برق</option>
+          <option value="قبض گاز">قبض گاز</option>
+          <option value="قبض تلفن">قبض تلفن</option>
+          <option value="حقوق پرسنل">حقوق پرسنل</option>
+          <option value="تعمیرات">تعمیرات</option>
+          <option value="ضایعات و حمل">ضایعات و حمل</option>
+          <option value="بیمه">بیمه</option>
+          <option value="لوازم مصرفی">لوازم مصرفی</option>
+          <option value="سایر">سایر</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="editDesc">توضیحات</label>
+        <input id="editDesc" type="text" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="editAmount">مبلغ</label>
+        <input id="editAmount" type="text" inputmode="numeric" data-money autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="editDate">تاریخ (شمسی)</label>
+        <div class="date-row">
+          <input id="editDate" type="text" inputmode="numeric" data-date="jalali" autocomplete="off" />
+          <button type="button" id="editDateBtn" aria-label="باز کردن تقویم">📅</button>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="submit" class="btn-primary">ذخیره تغییرات</button>
+        <button type="button" class="btn-ghost" id="cancelEdit">انصراف</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script src="jalali-picker.js"></script>
+<script src="costs.js"></script>
+</body>
+</html>

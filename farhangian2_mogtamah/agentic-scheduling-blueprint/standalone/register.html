@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>فراموشی رمز — خانه معلم</title>
+<style>
+  @font-face {
+    font-family: 'Vazir';
+    src: url('fonts/Vazir.woff2') format('woff2');
+    font-weight: 400 900;
+    font-style: normal;
+    font-display: swap;
+  }
+  :root {
+    --dark: #003322;
+    --emerald: #00c9a1;
+    --dark2: #001f19;
+    --cream: #f8f5f0;
+    --white: #ffffff;
+    --text: #1f2b26;
+    --text-dim: #6b7a70;
+    --border: #dde3e0;
+    --error: #b22d00;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font-family: 'Vazir', system-ui, sans-serif; direction: rtl; color: var(--text); }
+  .page { display: flex; min-height: 100vh; }
+  .form-panel { width: 50%; background: var(--cream); display: flex; align-items: center; justify-content: center; padding: 2rem; }
+  .branding-panel { width: 50%; background: linear-gradient(180deg, var(--dark), var(--dark2)); color: white; display: flex; align-items: center; justify-content: center; padding: 3rem; text-align: center; }
+  .form-box { width: 100%; max-width: 420px; }
+  .logo { width: 58px; height: 58px; display: block; margin: 0 auto; }
+  .logo-title { text-align: center; font-size: 1.4rem; font-weight: 800; margin: .7rem 0 1.4rem; }
+  .form-head h1 { margin: 0; font-size: 1.55rem; }
+  .form-head p { color: var(--text-dim); line-height: 1.8; font-size: .88rem; margin: .45rem 0 1.3rem; }
+  .field { margin-bottom: 1rem; }
+  .field label { display: block; font-size: .8rem; font-weight: 600; color: var(--text-dim); margin-bottom: .35rem; }
+  .field input { width: 100%; padding: .85rem; border: 1px solid var(--border); border-radius: 10px; font-family: inherit; background: white; }
+  .field input:focus { outline: none; border-color: var(--emerald); box-shadow: 0 0 0 2.5px rgba(0,201,161,.2); }
+  .btn-primary { width: 100%; padding: .9rem; background: var(--emerald); border: 0; border-radius: 10px; font-family: inherit; font-weight: 700; cursor: pointer; margin-top: .4rem; }
+  .msgs { min-height: 1.5em; margin-top: .7rem; text-align: center; font-size: .8rem; }
+  .msgs.err { color: var(--error); }
+  .msgs.ok { color: #0a7a5d; }
+  .links { text-align: center; margin-top: 1rem; font-size: .82rem; }
+  .links a { color: #0a7a5d; text-decoration: none; font-weight: 600; }
+  .footer-note { text-align: center; color: var(--text-dim); font-size: .7rem; line-height: 1.7; margin-top: 1rem; }
+  .brand-title { font-size: 2rem; font-weight: 800; margin: 0; }
+  .brand-sub { color: #b8c9c4; line-height: 1.9; }
+  @media (max-width: 900px) {
+    .page { flex-direction: column; }
+    .form-panel, .branding-panel { width: 100%; }
+    .branding-panel { min-height: 30vh; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <section class="form-panel" aria-labelledby="forgotTitle">
+    <div class="form-box">
+      <svg class="logo" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="12" y="14" width="96" height="92" rx="22" fill="var(--dark)"/>
+        <path d="M24 58L60 30L96 58" stroke="var(--emerald)" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <rect x="38" y="58" width="44" height="38" rx="4" fill="#e8f2f1"/>
+      </svg>
+      <p class="logo-title">خانه معلم</p>
+      <div class="form-head">
+        <h1 id="forgotTitle">فراموشی رمز</h1>
+        <p>نام کاربری مدیر را وارد کنید. اگر این حساب در سامانه باشد، لینک یا دستور بازیابی رمز برای آن ارسال می‌شود.</p>
+      </div>
+      <form id="forgotPasswordForm" novalidate>
+        <div class="field">
+          <label for="recoveryUsername">نام کاربری</label>
+          <input id="recoveryUsername" name="username" type="text" placeholder="نام کاربری مدیریت" autocomplete="username" />
+        </div>
+        <div class="msgs" id="recoveryMsgs" role="alert" aria-live="polite"></div>
+        <button type="submit" class="btn-primary" id="recoverySubmit">ارسال لینک بازیابی</button>
+      </form>
+      <div class="links"><a href="login.html">بازگشت به ورود به پنل مدیریت</a></div>
+      <p class="footer-note">ثبت‌نام جدید در این سامانه تک‌کاربره وجود ندارد. Prototype فعلی اتصال backend بازیابی رمز را هنوز ندارد.</p>
+    </div>
+  </section>
+  <section class="branding-panel" aria-label="خانه معلم">
+    <div>
+      <h2 class="brand-title">خانه معلم</h2>
+      <p class="brand-sub">دسترسی امن به پنل مدیریت خانه معلم</p>
+    </div>
+  </section>
+</main>
+
+<script>
+  (function () {
+    'use strict';
+    const form = document.getElementById('forgotPasswordForm');
+    const username = document.getElementById('recoveryUsername');
+    const msgs = document.getElementById('recoveryMsgs');
+
+    function setMsg(kind, text) {
+      msgs.className = 'msgs ' + kind;
+      msgs.textContent = text;
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      setMsg('', '');
+      if (!username.value.trim()) return setMsg('err', 'نام کاربری را وارد کنید.');
+      // Prototype only: real reset-token delivery is implemented in backend ForgotPassword.
+      setMsg('ok', 'فرم بازیابی آماده است؛ ارسال واقعی پس از اتصال backend انجام می‌شود.');
+    });
+  })();
+</script>
+</body>
+</html>

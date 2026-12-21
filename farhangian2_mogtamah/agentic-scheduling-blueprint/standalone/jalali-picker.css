@@ -1,0 +1,42 @@
+/* تقویم شمسی مشترک صفحه‌های خانه معلم */
+.dp {
+  position: fixed; z-index: 90; width: 268px;
+  background: #ffffff; border: 1px solid #dde3e0; border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(0, 35, 20, .18); padding: .7rem; font-size: .82rem;
+  font-family: 'Vazir', system-ui, sans-serif; direction: rtl; color: #1f2b26;
+}
+.dp[hidden] { display: none; }
+.dp-head { display: flex; align-items: center; justify-content: space-between; gap: .4rem; margin-bottom: .5rem; }
+.dp-title { font-weight: 800; color: #003322; font-size: .9rem; }
+.dp-nav {
+  width: 28px; height: 28px; border-radius: 8px; border: 1px solid #dde3e0;
+  background: #ffffff; color: #003322; cursor: pointer; font-family: inherit; font-size: 1rem; line-height: 1;
+}
+.dp-nav:hover { border-color: #00c9a1; }
+.dp-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: .25rem; }
+.dp-week span { text-align: center; font-size: .68rem; color: #6b7a70; font-weight: 600; }
+.dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.dp-day {
+  border: none; background: transparent; border-radius: 8px; padding: .42rem 0;
+  font-family: inherit; font-size: .8rem; color: #1f2b26; cursor: pointer;
+}
+.dp-day:hover { background: rgba(0, 201, 161, .14); }
+.dp-day.is-today { box-shadow: inset 0 0 0 1px #00c9a1; }
+.dp-day.is-selected { background: #00c9a1; color: #1f2b26; font-weight: 800; }
+.dp-day.dp-empty { visibility: hidden; }
+.dp-foot { display: flex; justify-content: space-between; align-items: center; margin-top: .5rem; padding-top: .5rem; border-top: 1px solid #dde3e0; }
+.dp-foot button {
+  border: none; background: transparent; color: #0a7a5d;
+  font-family: inherit; font-weight: 700; font-size: .78rem; cursor: pointer; padding: .2rem;
+}
+.dp-foot button:hover { text-decoration: underline; }
+
+/* فیلد تاریخ با دکمه تقویم */
+.date-wrap { display: flex; gap: .4rem; }
+.date-wrap input { flex: 1; }
+.date-btn {
+  flex: 0 0 auto; width: 44px; border: 1px solid #dde3e0; border-radius: 10px;
+  background: #ffffff; color: #003322; font-size: 1.05rem; cursor: pointer; font-family: inherit;
+}
+.date-btn:hover { border-color: #00c9a1; }
+.date-btn:focus-visible { outline: 2.5px solid #00c9a1; outline-offset: 2px; }

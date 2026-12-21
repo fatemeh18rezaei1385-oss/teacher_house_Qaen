@@ -1,0 +1,9 @@
+{
+  "name": "khane-moallem",
+  "version": "0.1.0",
+  "private": true,
+  "description": "سامانه مدیریت خانه معلم — رزرو سوئیت، سالن، غذا، نوشیدنی و فاکتور",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

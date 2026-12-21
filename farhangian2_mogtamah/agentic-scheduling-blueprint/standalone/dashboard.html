@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>داشبورد — خانه معلم</title>
+<style>
+  @font-face {
+    font-family: 'Vazir';
+    src: url('fonts/Vazir.woff2') format('woff2');
+    font-weight: 400 900;
+    font-style: normal;
+    font-display: swap;
+  }
+  :root {
+    --dark: #003322;
+    --emerald: #00c9a1;
+    --dark2: #001f19;
+    --cream: #f8f5f0;
+    --white: #ffffff;
+    --text: #1f2b26;
+    --text-dim: #6b7a70;
+    --border: #dde3e0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: 'Vazir', system-ui, sans-serif; direction: rtl;
+    color: var(--text); background: var(--cream);
+  }
+  .topbar {
+    background: linear-gradient(180deg, var(--dark) 0%, var(--dark2) 100%);
+    color: var(--white);
+    padding: 1rem 1.5rem;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 1rem; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: .7rem; }
+  .brand svg { width: 44px; height: 44px; flex: 0 0 auto; }
+  .brand-title { font-size: 1.05rem; font-weight: 800; }
+  .brand-sub { font-size: .8rem; color: #b8c9c4; margin-top: .15rem; }
+  .topbar-actions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+  .btn-settings {
+    display: inline-block; text-decoration: none; color: var(--white);
+    border: 1px solid rgba(0, 201, 161, .6); border-radius: 10px;
+    padding: .55rem 1.1rem; font-size: .85rem; font-weight: 700;
+  }
+  .btn-settings:hover { background: rgba(0, 201, 161, .18); }
+  .btn-settings:focus-visible { outline: 2.5px solid var(--emerald); outline-offset: 2px; }
+  .btn-logout {
+    background: transparent; color: var(--white);
+    border: 1px solid rgba(255,255,255,.35); border-radius: 10px;
+    padding: .55rem 1.1rem; font-family: inherit; font-size: .85rem; font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-logout:hover { background: rgba(255,255,255,.12); }
+  main { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+  .section-title { font-size: 1rem; font-weight: 800; margin: 0 0 .9rem; }
+  .stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 1rem; margin-bottom: 2rem;
+  }
+  .stat-card {
+    background: var(--white); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1rem;
+  }
+  .stat-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+  .stat-label { font-size: .78rem; color: var(--text-dim); font-weight: 600; }
+  .btn-reset {
+    background: transparent; border: 1px solid var(--border); border-radius: 999px;
+    color: var(--text-dim); font-family: inherit; font-size: .7rem; font-weight: 700;
+    padding: .2rem .6rem; cursor: pointer;
+  }
+  .btn-reset:hover { border-color: var(--emerald); color: #0a7a5d; }
+  .btn-reset:focus-visible { outline: 2.5px solid var(--emerald); outline-offset: 2px; }
+  .stat-value {
+    font-size: 1.5rem; font-weight: 800; color: var(--dark);
+    margin-top: .5rem; direction: rtl;
+  }
+  .stat-value small { font-size: .85rem; font-weight: 600; color: var(--text-dim); }
+  .ti-value small { font-size: .72rem; font-weight: 600; color: var(--text-dim); }
+  /* رنگ‌بندی وضعیت کارت‌ها */
+  .stat-card.is-occupied { background: #fff8f2; border-color: #f6d4b4; }
+  .stat-card.is-occupied .stat-value { color: #94450a; }
+  .stat-card.is-cleaning { background: #fffbea; border-color: #efdca6; }
+  .stat-card.is-cleaning .stat-value { color: #8a5a00; }
+  .stat-card.is-free { background: #f4fbf8; border-color: #b6ead6; }
+  .stat-card.is-free .stat-value { color: #0a6b4f; }
+  .stat-card.is-income { background: #f4fbf8; border-color: #b6ead6; }
+  .stat-card.is-income .stat-value { color: #0a6b4f; }
+  .stat-card.is-profit { background: #f4fbf8; border-color: #b6ead6; }
+  .stat-card.is-profit .stat-value { color: #0a6b4f; }
+  .stat-card.is-loss { background: #fdf1ee; border-color: #f2c5b8; }
+  .stat-card.is-loss .stat-value { color: #b22d00; }
+  .stat-note { font-size: .72rem; font-weight: 800; color: #8a5a00; margin-top: .4rem; }
+  .stat-note[hidden] { display: none; }
+  /* یادآوری مراسم */
+  .reminder-box { margin-bottom: 1.6rem; display: flex; flex-direction: column; gap: .7rem; }
+  .reminder-box[hidden] { display: none; }
+  .reminder {
+    display: flex; align-items: flex-start; gap: .7rem;
+    border: 1px solid var(--border); border-radius: 14px; padding: .9rem 1rem;
+    font-size: .87rem; font-weight: 700; line-height: 1.9;
+  }
+  .reminder .r-icon { font-size: 1.2rem; line-height: 1.6; flex: 0 0 auto; }
+  .reminder .r-title { font-weight: 800; display: block; margin-bottom: .25rem; }
+  .reminder-tomorrow { background: #fffbea; border-color: #efdca6; color: #7a5000; }
+  .reminder-today { background: #fdecea; border-color: #f2c5b8; color: #b22d00; }
+
+  /* چک‌های نزدیک سررسید */
+  .checks-box {
+    margin-bottom: 1.6rem; background: #fdecea; border: 1px solid #f2c5b8;
+    border-radius: 14px; padding: .9rem 1rem;
+  }
+  .checks-box[hidden] { display: none; }
+  .checks-box h2 { margin: 0; font-size: .93rem; font-weight: 800; color: #b22d00; }
+  .checks-list { list-style: none; margin: .45rem 0 0; padding: 0; font-size: .84rem; color: #b22d00; line-height: 2; font-weight: 700; }
+
+  /* برنامه امروز */
+  .today-card {
+    background: var(--white); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1rem 1.1rem; margin-bottom: 2rem;
+  }
+  .today-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .8rem; flex-wrap: wrap; }
+  .today-head h2 { margin: 0; font-size: .95rem; font-weight: 800; color: var(--dark); }
+  .today-date { font-size: .75rem; font-weight: 700; color: var(--text-dim); }
+  .today-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; }
+  .today-item {
+    display: flex; align-items: center; gap: .7rem;
+    border: 1px solid var(--border); border-radius: 12px; padding: .75rem .85rem;
+  }
+  .today-item .ti-icon {
+    width: 36px; height: 36px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 10px; font-size: 1.1rem; background: #eef4f2;
+  }
+  .today-item .ti-label { font-size: .75rem; color: var(--text-dim); font-weight: 600; }
+  .today-item .ti-value { font-size: 1.15rem; font-weight: 800; color: var(--dark); }
+  .today-item.is-in { background: #f4fbf8; border-color: #b6ead6; }
+  .today-item.is-in .ti-icon { background: rgba(0, 201, 161, .16); }
+  .today-item.is-out { background: #fff8f2; border-color: #f6d4b4; }
+  .today-item.is-out .ti-icon { background: #fdecdc; }
+  .today-item.is-event { background: #f6f4ff; border-color: #d8d0f5; }
+  .today-item.is-event .ti-icon { background: #ece8ff; }
+  .today-empty {
+    margin: 0; padding: .9rem 1rem; border: 1px dashed var(--border); border-radius: 12px;
+    font-size: .85rem; color: var(--text-dim); font-weight: 700; text-align: center;
+  }
+  .today-empty[hidden] { display: none; }
+  .today-grid[hidden] { display: none; }
+  @media (max-width: 900px) {
+    .today-grid { grid-template-columns: 1fr; }
+  }
+  .actions {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+  }
+  .action-btn {
+    display: flex; align-items: center; gap: .8rem;
+    background: var(--white); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.1rem 1rem;
+    text-decoration: none; color: var(--text);
+    font-family: inherit; font-size: .95rem; font-weight: 700;
+    transition: border-color .15s ease, transform .15s ease;
+  }
+  .action-btn:hover { border-color: var(--emerald); transform: translateY(-2px); }
+  .action-btn:focus-visible { outline: 2.5px solid var(--emerald); outline-offset: 2px; }
+  .action-icon {
+    width: 44px; height: 44px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 201, 161, .14); border-radius: 12px; font-size: 1.35rem;
+  }
+  .contact-card {
+    background: #f0f8f6; border: 1px solid #cfe8e0;
+    border-radius: 16px; padding: 1.2rem 1.3rem; margin-top: 2rem;
+  }
+  .contact-head { display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; }
+  .contact-head .head-icon {
+    width: 34px; height: 34px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 201, 161, .18); border-radius: 10px; color: #0a7a5d;
+  }
+  .contact-head .head-icon svg { width: 18px; height: 18px; }
+  .contact-head h2 { margin: 0; font-size: 1rem; font-weight: 800; color: var(--dark); }
+  .contact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem 1.5rem; }
+  .contact-item { display: flex; align-items: flex-start; gap: .6rem; }
+  .contact-item.full { grid-column: 1 / -1; }
+  .contact-item .ci-icon {
+    width: 30px; height: 30px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--white); border: 1px solid #cfe8e0;
+    border-radius: 9px; color: #0a7a5d;
+  }
+  .contact-item .ci-icon svg { width: 15px; height: 15px; }
+  .contact-label { font-size: .73rem; color: var(--text-dim); font-weight: 600; line-height: 1.7; }
+  .contact-value { font-size: .87rem; font-weight: 700; color: var(--text); line-height: 1.8; }
+  @media (max-width: 900px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 600px) {
+    .actions { grid-template-columns: 1fr; }
+    .contact-grid { grid-template-columns: 1fr; }
+    .contact-card { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="12" y="14" width="96" height="92" rx="22" fill="#00261a" stroke="#1a3c35" stroke-width="2"/>
+      <path d="M24 58L60 30L96 58" stroke="#00c9a1" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="38" y="58" width="44" height="38" rx="4" fill="#e8f2f1"/>
+      <rect x="54" y="72" width="12" height="24" fill="#003322"/>
+      <path d="M48 54h24" stroke="#00c9a1" stroke-width="3"/>
+    </svg>
+    <div>
+      <div class="brand-title">خانه معلم</div>
+      <div class="brand-sub">خوش آمدید، رضایی</div>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <a class="btn-settings" href="settings.html">⚙️ تنظیمات قیمت‌ها</a>
+    <button type="button" class="btn-logout" id="logoutBtn">خروج</button>
+  </div>
+</header>
+
+<main>
+  <div class="reminder-box" id="reminderBox" hidden>
+    <div class="reminder reminder-today" id="todayReminder" hidden>
+      <span class="r-icon" aria-hidden="true">🔴</span>
+      <div>
+        <span class="r-title">مراسم امروز</span>
+        <div id="todayReminderText"></div>
+      </div>
+    </div>
+    <div class="reminder reminder-tomorrow" id="tomorrowReminder" hidden>
+      <span class="r-icon" aria-hidden="true">🔔</span>
+      <div>
+        <span class="r-title">یادآوری‌های فردا</span>
+        <div id="tomorrowReminderText"></div>
+      </div>
+    </div>
+  </div>
+
+  <section class="checks-box" id="checksBox" hidden aria-labelledby="checksTitle">
+    <h2 id="checksTitle">🔔 چک‌های نزدیک سررسید</h2>
+    <ul class="checks-list" id="checksList"></ul>
+  </section>
+
+  <section aria-label="آمار امروز">
+    <div class="stats">
+      <div class="stat-card" id="occupiedCard">
+        <div class="stat-label">سوئیت‌های اشغال</div>
+        <div class="stat-value" id="occupiedStat">۰ <small>از ۱۳</small></div>
+        <div class="stat-note" id="cleaningNote" hidden></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">رزروهای امروز</div>
+        <div class="stat-value" id="todayStat">۰</div>
+      </div>
+      <div class="stat-card is-income">
+        <div class="stat-head">
+          <div class="stat-label">درآمد امروز</div>
+          <button type="button" class="btn-reset" id="resetRevenueBtn">بستن صندوق</button>
+        </div>
+        <div class="stat-value" id="incomeStat">۰ <small>تومان</small></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">مراسم‌های پیش‌رو</div>
+        <div class="stat-value" id="eventsStat">۰</div>
+      </div>
+      <div class="stat-card is-profit" id="netCard">
+        <div class="stat-label">سود خالص امروز</div>
+        <div class="stat-value" id="netStat">۰ <small>تومان</small></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="today-card" aria-labelledby="todayTitle">
+    <div class="today-head">
+      <h2 id="todayTitle">برنامه امروز</h2>
+      <span class="today-date" id="todayDate"></span>
+    </div>
+    <div class="today-grid" id="todayGrid">
+      <div class="today-item is-in">
+        <span class="ti-icon" aria-hidden="true">🛎️</span>
+        <div>
+          <div class="ti-label">ورود امروز</div>
+          <div class="ti-value" id="todayIn">۰ <small>نفر</small></div>
+        </div>
+      </div>
+      <div class="today-item is-out">
+        <span class="ti-icon" aria-hidden="true">🧳</span>
+        <div>
+          <div class="ti-label">خروج امروز</div>
+          <div class="ti-value" id="todayOut">۰ <small>نفر</small></div>
+        </div>
+      </div>
+      <div class="today-item is-event">
+        <span class="ti-icon" aria-hidden="true">🎉</span>
+        <div>
+          <div class="ti-label">مراسم امروز</div>
+          <div class="ti-value" id="todayEvents">۰ <small>مراسم</small></div>
+        </div>
+      </div>
+    </div>
+    <p class="today-empty" id="todayEmpty" hidden>برنامه‌ای برای امروز ثبت نشده است.</p>
+  </section>
+
+  <section aria-label="دسترسی سریع">
+    <h2 class="section-title">دسترسی سریع</h2>
+    <div class="actions">
+      <a class="action-btn" href="suites.html"><span class="action-icon" aria-hidden="true">🛏️</span> رزرو سوئیت</a>
+      <a class="action-btn" href="foods.html"><span class="action-icon" aria-hidden="true">🍽️</span> سفارش غذا</a>
+      <a class="action-btn" href="halls.html"><span class="action-icon" aria-hidden="true">🎉</span> رزرو مراسم</a>
+      <a class="action-btn" href="catering.html"><span class="action-icon" aria-hidden="true">☕</span> پذیرایی و نوشیدنی</a>
+      <a class="action-btn" href="invoice.html"><span class="action-icon" aria-hidden="true">🧾</span> صدور فاکتور</a>
+      <a class="action-btn" href="reports.html"><span class="action-icon" aria-hidden="true">📊</span> گزارش‌ها</a>
+      <a class="action-btn" href="costs.html"><span class="action-icon" aria-hidden="true">💸</span> ثبت هزینه‌ها</a>
+      <a class="action-btn" href="inventory.html"><span class="action-icon" aria-hidden="true">📦</span> مدیریت انبار</a>
+    </div>
+  </section>
+
+  <section class="contact-card" aria-labelledby="contactTitle">
+    <div class="contact-head">
+      <span class="head-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 10c0 7-9 12-9 12S3 17 3 10a9 9 0 0 1 18 0Z"/>
+          <circle cx="12" cy="10" r="3"/>
+        </svg>
+      </span>
+      <h2 id="contactTitle">اطلاعات تماس خانه معلم</h2>
+    </div>
+    <div class="contact-grid">
+      <div class="contact-item full">
+        <span class="ci-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 10c0 7-9 12-9 12S3 17 3 10a9 9 0 0 1 18 0Z"/>
+            <circle cx="12" cy="10" r="3"/>
+          </svg>
+        </span>
+        <div>
+          <div class="contact-label">آدرس</div>
+          <div class="contact-value">خراسان جنوبی، قائنات، قائن، بلوار بسیج، مرکز آموزشی رفاهی فرهنگیان</div>
+        </div>
+      </div>
+      <div class="contact-item">
+        <span class="ci-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+        </span>
+        <div>
+          <div class="contact-label">مدیریت</div>
+          <div class="contact-value">جناب آقای رضا صفاری</div>
+        </div>
+      </div>
+      <div class="contact-item">
+        <span class="ci-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.6a2 2 0 0 1-.5 2.1L8.1 9.6a16 16 0 0 0 6.3 6.3l1.2-1.2a2 2 0 0 1 2.1-.5c.8.3 1.7.6 2.6.7a2 2 0 0 1 1.7 2Z"/>
+          </svg>
+        </span>
+        <div>
+          <div class="contact-label">تلفن ثابت</div>
+          <div class="contact-value">۰۵۶-۳۲۵۲۲۴۸۵</div>
+        </div>
+      </div>
+      <div class="contact-item">
+        <span class="ci-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="7" y="2" width="10" height="20" rx="2"/>
+            <path d="M11 18h2"/>
+          </svg>
+        </span>
+        <div>
+          <div class="contact-label">همراه مدیریت</div>
+          <div class="contact-value">۰۹۱۵۳۶۱۰۶۳۳</div>
+        </div>
+      </div>
+      <div class="contact-item">
+        <span class="ci-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.6a2 2 0 0 1-.5 2.1L8.1 9.6a16 16 0 0 0 6.3 6.3l1.2-1.2a2 2 0 0 1 2.1-.5c.8.3 1.7.6 2.6.7a2 2 0 0 1 1.7 2Z"/>
+          </svg>
+        </span>
+        <div>
+          <div class="contact-label">پذیرش و سفارشات</div>
+          <div class="contact-value">۰۹۱۵۶۶۳۰۹۱۸</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+<script>
+  (function () {
+    'use strict';
+    const AUTH_KEY = 'khaneMoallemAuth';
+
+    let loggedIn = false;
+    try {
+      loggedIn = localStorage.getItem(AUTH_KEY) === '1' || sessionStorage.getItem(AUTH_KEY) === '1';
+    } catch (err) {}
+
+    if (!loggedIn) {
+      window.location.replace('login.html');
+      return;
+    }
+
+    // مقایسه دو تاریخ شمسی بدون حساسیت به ارقام فارسی/انگلیسی
+    function sameJalali(a, b) {
+      if (!a || !b) return false;
+      if (!window.KhaneMoallem || !window.KhaneMoallem.parseJalali) return String(a) === String(b);
+      const pa = window.KhaneMoallem.parseJalali(a);
+      const pb = window.KhaneMoallem.parseJalali(b);
+      if (!pa || !pb) return String(a).trim() === String(b).trim();
+      return pa.jy === pb.jy && pa.jm === pb.jm && pa.jd === pb.jd;
+    }
+
+    // آمار از localStorage
+    const KM = window.KhaneMoallem;
+    if (KM) {
+      const active = KM.activeReservations();
+      const today = KM.todayJalali();
+      const todayCount = active.filter(function (r) { return r.checkIn === today; }).length;
+      const occupiedEl = document.getElementById('occupiedStat');
+      const todayEl = document.getElementById('todayStat');
+      occupiedEl.innerHTML = KM.faNum(active.length) + ' <small>از ۱۳</small>';
+      todayEl.textContent = KM.faNum(todayCount);
+
+      // رنگ کارت سوئیت بر اساس وضعیت + یادداشت نظافت
+      const cleaningCount = KM.getReservations().filter(function (r) { return r.status === 'cleaning'; }).length;
+      const occupiedCard = document.getElementById('occupiedCard');
+      const cleaningNote = document.getElementById('cleaningNote');
+      if (occupiedCard) {
+        occupiedCard.className = 'stat-card ' + (cleaningCount ? 'is-cleaning' : (active.length ? 'is-occupied' : 'is-free'));
+      }
+      if (cleaningNote) {
+        cleaningNote.hidden = cleaningCount === 0;
+        cleaningNote.textContent = cleaningCount ? KM.faNum(cleaningCount) + ' سوئیت در حال نظافت' : '';
+      }
+
+      // درآمد امروز = جمع مبلغ فاکتورهای تسویه‌شده (تومان)
+      const income = KM.getRevenue();
+      document.getElementById('incomeStat').innerHTML = KM.faNum(income) + ' <small>تومان</small>';
+
+      // سود خالص امروز = درآمد تسویه‌شده امروز منهای هزینه‌های امروز
+      const updateNet = function () {
+        const netEl = document.getElementById('netStat');
+        const netCard = document.getElementById('netCard');
+        if (!netEl || !netCard) return;
+        const net = KM.getRevenue() - KM.totalCostsForDate(KM.todayJalali());
+        netEl.innerHTML = KM.faNum(net) + ' <small>تومان</small>';
+        netCard.className = 'stat-card ' + (net < 0 ? 'is-loss' : 'is-profit');
+      };
+      updateNet();
+
+      // یادآوری مراسم امروز و فردا
+      const tomorrowDate = new Date();
+      tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+      const tomorrowObj = KM.toJalaali(tomorrowDate.getFullYear(), tomorrowDate.getMonth() + 1, tomorrowDate.getDate());
+      const tomorrow = KM.jalaliString(tomorrowObj.jy, tomorrowObj.jm, tomorrowObj.jd);
+      const events = KM.getHallEvents();
+      const todayEvents = events.filter(function (ev) { return ev.date === today; });
+      const tomorrowEvents = events.filter(function (ev) { return ev.date === tomorrow; });
+
+      const eventLine = function (ev, when) {
+        return when + ' (' + KM.faDigits(ev.date) + ') مراسم ' + (ev.eventType || '—') +
+          ' برای ' + (ev.customerName || '—') + ' با ' + KM.faNum(ev.guestsCount) + ' مهمان دارید. ' +
+          'زمان آماده‌سازی غذا و انبار را فراموش نکنید.';
+      };
+
+      const reminderBox = document.getElementById('reminderBox');
+      const todayReminder = document.getElementById('todayReminder');
+      const todayReminderText = document.getElementById('todayReminderText');
+      const tomorrowReminder = document.getElementById('tomorrowReminder');
+      const tomorrowReminderText = document.getElementById('tomorrowReminderText');
+
+      if (todayEvents.length) {
+        todayReminder.hidden = false;
+        todayReminderText.textContent = todayEvents.map(function (ev) { return eventLine(ev, 'امروز'); }).join(' ');
+      }
+      if (tomorrowEvents.length) {
+        tomorrowReminder.hidden = false;
+        tomorrowReminderText.textContent = tomorrowEvents.map(function (ev) { return eventLine(ev, 'فردا'); }).join(' ');
+      }
+      reminderBox.hidden = !todayEvents.length && !tomorrowEvents.length;
+
+      // چک‌های نزدیک سررسید (تا ۳ روز آینده)
+      const dueChecks = KM.getPaidInvoices().filter(function (inv) {
+        if (!inv.checkDetails || !inv.checkDetails.dueDate) return false;
+        const diff = KM.jalaliDiffDays(today, inv.checkDetails.dueDate);
+        return diff !== null && diff >= 0 && diff <= 3;
+      }).sort(function (a, b) {
+        return a.checkDetails.dueDate < b.checkDetails.dueDate ? -1 : 1;
+      });
+
+      const checksBox = document.getElementById('checksBox');
+      const checksList = document.getElementById('checksList');
+      if (checksBox && checksList && dueChecks.length) {
+        checksList.textContent = '';
+        dueChecks.forEach(function (inv) {
+          const li = document.createElement('li');
+          li.textContent = 'چک شماره ' + KM.faDigits(inv.checkDetails.number) +
+            ' — ' + inv.checkDetails.bank +
+            ' — سررسید ' + KM.faDigits(inv.checkDetails.dueDate) +
+            ' — مبلغ ' + KM.faNum(inv.checkDetails.amount || inv.total) + ' تومان' +
+            ' — ' + (inv.customerName || '—');
+          checksList.appendChild(li);
+        });
+        checksBox.hidden = false;
+      } else if (checksBox) {
+        checksBox.hidden = true;
+      }
+
+      // مراسم‌های پیش‌رو = مراسم‌های امروز و بعد
+      const upcomingEvents = KM.getHallEvents().filter(function (ev) {
+        return KM.isUpcomingJalali(ev.date);
+      }).length;
+      document.getElementById('eventsStat').textContent = KM.faNum(upcomingEvents);
+
+      // برنامه امروز
+      const inEl = document.getElementById('todayIn');
+      const outEl = document.getElementById('todayOut');
+      const eventsEl = document.getElementById('todayEvents');
+      const dateEl = document.getElementById('todayDate');
+      if (dateEl) dateEl.textContent = 'امروز: ' + today;
+      if (inEl && outEl && eventsEl) {
+        // فقط رزروهای فعال مقایسه می‌شوند؛ رکورد تسویه‌شده یا در حال نظافت شمرده نمی‌شود.
+        const openRes = KM.activeReservations();
+        const arrivals = openRes.filter(function (r) { return sameJalali(r.checkIn, today); }).length;
+        const departures = openRes.filter(function (r) { return sameJalali(r.checkOut, today); }).length;
+        const eventsToday = KM.getHallEvents().filter(function (ev) { return sameJalali(ev.date, today); }).length;
+        inEl.innerHTML = KM.faNum(arrivals) + ' <small>نفر</small>';
+        outEl.innerHTML = KM.faNum(departures) + ' <small>نفر</small>';
+        eventsEl.innerHTML = KM.faNum(eventsToday) + ' <small>مراسم</small>';
+
+        const todayGrid = document.getElementById('todayGrid');
+        const todayEmpty = document.getElementById('todayEmpty');
+        const none = !arrivals && !departures && !eventsToday;
+        if (todayGrid) todayGrid.hidden = none;
+        if (todayEmpty) todayEmpty.hidden = !none;
+      }
+    }
+
+    document.getElementById('resetRevenueBtn').addEventListener('click', function () {
+      if (!window.confirm('صندوق امروز بسته شود؟ درآمد امروز صفر می‌شود.')) return;
+      if (!window.KhaneMoallem) return;
+      window.KhaneMoallem.resetRevenue();
+      document.getElementById('incomeStat').innerHTML =
+        window.KhaneMoallem.faNum(0) + ' <small>تومان</small>';
+      const net = 0 - window.KhaneMoallem.totalCostsForDate(window.KhaneMoallem.todayJalali());
+      document.getElementById('netStat').innerHTML =
+        window.KhaneMoallem.faNum(net) + ' <small>تومان</small>';
+      document.getElementById('netCard').className = 'stat-card ' + (net < 0 ? 'is-loss' : 'is-profit');
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', function () {
+      try {
+        localStorage.removeItem(AUTH_KEY);
+        sessionStorage.removeItem(AUTH_KEY);
+      } catch (err) {}
+      window.location.href = 'login.html';
+    });
+  })();
+</script>
+</body>
+</html>
