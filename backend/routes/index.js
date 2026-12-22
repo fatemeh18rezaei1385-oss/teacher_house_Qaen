@@ -1,5 +1,6 @@
 import express from 'express';
 import { testConnection } from '../db.js';
+import authRoutes from './auth.js';
 
 const router = express.Router();
 
@@ -18,8 +19,9 @@ router.get('/health', async (_req, res, next) => {
   }
 });
 
+router.use('/auth', authRoutes);
+
 // مسیرهای ماژول‌های API در مراحل بعدی در این فایل متصل می‌شوند:
-// router.use('/auth', authRoutes);
 // router.use('/suites', suitesRoutes);
 // router.use('/reservations', reservationsRoutes);
 // router.use('/foods', foodsRoutes);
