@@ -1,6 +1,7 @@
 import { query, withTransaction } from '../db.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { calculateOrderLinePricing } from '../services/pricingService.js';
+import { getSettingByKey } from '../services/settingsService.js';
 import { recordAuditLog } from '../utils/audit.js';
 import { getTodayJalali } from '../utils/jalaliDate.js';
 import { normalizeDigits } from '../utils/normalizeDigits.js';
@@ -145,11 +146,18 @@ export async function createCateringOrder(req, res, next) {
       }
 
       const item = itemRows[0];
+      const discountSetting = await getSettingByKey('cultural_discount_percent', client);
+      const rawDiscountPct = discountSetting ? Number(discountSetting.value) : 10;
+      const culturalDiscountPercent =
+        Number.isFinite(rawDiscountPct) && rawDiscountPct >= 0 && rawDiscountPct <= 100
+          ? rawDiscountPct
+          : 10;
+
       const pricing = calculateOrderLinePricing({
         unitPrice: item.price,
         quantity,
         isCultural: Boolean(reservation.is_cultural),
-        culturalDiscountPercent: 10,
+        culturalDiscountPercent,
         manualDiscountPercent,
       });
 

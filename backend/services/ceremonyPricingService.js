@@ -72,6 +72,40 @@ export function resolveCeremonyType(rawType) {
  * @param {boolean} [params.isCultural=true] مشمول تخفیف فرهنگی ۱۰٪
  * @param {number} [params.manualDiscountPercent=0] درصد تخفیف دستی (۰ تا ۱۰۰)
  */
+export function resolveCeremonyRates(settingsMap = {}) {
+  const toPositiveInt = (val, fallback) => {
+    const n = Number(val);
+    return Number.isSafeInteger(n) && n >= 0 ? n : fallback;
+  };
+  const toPercent = (val, fallback) => {
+    const n = Number(val);
+    return Number.isFinite(n) && n >= 0 && n <= 100 ? n : fallback;
+  };
+
+  return {
+    HOURLY_EVENT: toPositiveInt(
+      settingsMap.ceremony_hourly_rate_wedding,
+      CEREMONY_RATES.HOURLY_EVENT
+    ),
+    HOURLY_OFFICE: toPositiveInt(
+      settingsMap.ceremony_hourly_rate_office,
+      CEREMONY_RATES.HOURLY_OFFICE
+    ),
+    RECEPTION_WITH_FOOD: toPositiveInt(
+      settingsMap.ceremony_reception_with_food,
+      CEREMONY_RATES.RECEPTION_WITH_FOOD
+    ),
+    RECEPTION_WITHOUT_FOOD: toPositiveInt(
+      settingsMap.ceremony_reception_without_food,
+      CEREMONY_RATES.RECEPTION_WITHOUT_FOOD
+    ),
+    CULTURAL_DISCOUNT_PERCENT: toPercent(
+      settingsMap.cultural_discount_percent,
+      CEREMONY_RATES.CULTURAL_DISCOUNT_PERCENT
+    ),
+  };
+}
+
 export function calculateCeremonyPricing({
   dbType,
   durationHours,
@@ -81,7 +115,9 @@ export function calculateCeremonyPricing({
   foodQuantity = 0,
   isCultural = true,
   manualDiscountPercent = 0,
+  rates = CEREMONY_RATES,
 }) {
+  const activeRates = rates || CEREMONY_RATES;
   const duration = Number(durationHours);
   if (!Number.isFinite(duration) || duration <= 0 || duration > 24) {
     throw new AppError('مدت مراسم باید عددی بین ۰ تا ۲۴ ساعت باشد.', 400, 'VALIDATION_ERROR');
@@ -101,14 +137,14 @@ export function calculateCeremonyPricing({
   const hourlyRate = hasFood
     ? 0
     : dbType === 'meeting'
-      ? CEREMONY_RATES.HOURLY_OFFICE
-      : CEREMONY_RATES.HOURLY_EVENT;
+      ? activeRates.HOURLY_OFFICE
+      : activeRates.HOURLY_EVENT;
 
   const hourlyCost = hasFood ? 0 : Math.round(hourlyRate * normalizedDuration);
 
   const perPersonReception = hasFood
-    ? CEREMONY_RATES.RECEPTION_WITH_FOOD
-    : CEREMONY_RATES.RECEPTION_WITHOUT_FOOD;
+    ? activeRates.RECEPTION_WITH_FOOD
+    : activeRates.RECEPTION_WITHOUT_FOOD;
 
   const receptionAmount = perPersonReception * guestsCount;
 
@@ -126,7 +162,7 @@ export function calculateCeremonyPricing({
 
   const baseAmount = hourlyCost + receptionAmount + foodAmount;
   const culturalDiscountAmount = isCultural
-    ? Math.round((baseAmount * CEREMONY_RATES.CULTURAL_DISCOUNT_PERCENT) / 100)
+    ? Math.round((baseAmount * activeRates.CULTURAL_DISCOUNT_PERCENT) / 100)
     : 0;
   const afterCultural = baseAmount - culturalDiscountAmount;
   const manualDiscountAmount = Math.round((afterCultural * normalizedManualPct) / 100);

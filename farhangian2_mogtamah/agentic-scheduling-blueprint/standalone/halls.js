@@ -237,6 +237,7 @@
 
     var err = '';
     if (!isFinite(hours) || hours <= 0) err = 'مدت زمان باید بزرگ‌تر از صفر باشد.';
+    else if (hours > 24) err = 'مدت زمان مراسم نمی‌تواند بیشتر از ۲۴ ساعت باشد.';
     else if (!isFinite(guests) || guests < 1) err = 'تعداد مهمانان باید حداقل ۱ نفر باشد.';
     else if (!percent.ok) err = 'درصد تخفیف بین ۰ تا ۱۰۰ باشد.';
     setMsg(err);
@@ -468,6 +469,7 @@
     if (!dateParsed) return setMsg('تاریخ مراسم معتبر نیست. نمونه: ۱۴۰۵/۰۹/۲۰');
     if (!start) return setMsg('ساعت شروع معتبر نیست. نمونه: ۱۸ یا ۱۸:۰۰');
     if (!isFinite(hours) || hours <= 0) return setMsg('مدت زمان باید بزرگ‌تر از صفر باشد.');
+    if (hours > 24) return setMsg('مدت زمان مراسم نمی‌تواند بیشتر از ۲۴ ساعت باشد.');
     if (!isFinite(guests) || guests < 1) return setMsg('تعداد مهمانان باید حداقل ۱ نفر باشد.');
     if (!percent.ok) return setMsg('درصد تخفیف بین ۰ تا ۱۰۰ باشد.');
     if (foodInput.checked && !selectedFoods.length) return setMsg('برای مراسم با غذا، یک غذا انتخاب کنید.');

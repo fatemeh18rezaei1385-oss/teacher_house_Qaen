@@ -666,9 +666,46 @@
     });
   }
 
+  function tehranDateParts(dateObj) {
+    var d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+    if (isNaN(d.getTime())) return null;
+    try {
+      var parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Tehran',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).formatToParts(d);
+      var map = {};
+      for (var i = 0; i < parts.length; i++) {
+        map[parts[i].type] = parts[i].value;
+      }
+      var hh = Number(map.hour);
+      if (hh === 24) hh = 0;
+      return {
+        gy: Number(map.year),
+        gm: Number(map.month),
+        gd: Number(map.day),
+        hh: hh,
+        mm: Number(map.minute)
+      };
+    } catch (e) {
+      return {
+        gy: d.getFullYear(),
+        gm: d.getMonth() + 1,
+        gd: d.getDate(),
+        hh: d.getHours(),
+        mm: d.getMinutes()
+      };
+    }
+  }
+
   function todayJalaliObj() {
-    var d = new Date();
-    return toJalaali(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    var p = tehranDateParts(new Date());
+    return toJalaali(p.gy, p.gm, p.gd);
   }
 
   function todayJalali() {
@@ -711,23 +748,23 @@
   }
 
   function formatJalaliFromISO(iso) {
-    var d = new Date(iso);
-    if (isNaN(d.getTime())) return '—';
-    var j = toJalaali(d.getFullYear(), d.getMonth() + 1, d.getDate());
-    return jalaliString(j.jy, j.jm, j.jd) + ' - ' + faDigits(pad2(d.getHours()) + ':' + pad2(d.getMinutes()));
+    var p = tehranDateParts(new Date(iso));
+    if (!p) return '—';
+    var j = toJalaali(p.gy, p.gm, p.gd);
+    return jalaliString(j.jy, j.jm, j.jd) + ' - ' + faDigits(pad2(p.hh) + ':' + pad2(p.mm));
   }
 
   function jalaliDateOfISO(iso) {
-    var d = new Date(iso);
-    if (isNaN(d.getTime())) return '';
-    var j = toJalaali(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    var p = tehranDateParts(new Date(iso));
+    if (!p) return '';
+    var j = toJalaali(p.gy, p.gm, p.gd);
     return jalaliString(j.jy, j.jm, j.jd);
   }
 
   function formatTimeFromISO(iso) {
-    var d = new Date(iso);
-    if (isNaN(d.getTime())) return '—';
-    return faDigits(pad2(d.getHours()) + ':' + pad2(d.getMinutes()));
+    var p = tehranDateParts(new Date(iso));
+    if (!p) return '—';
+    return faDigits(pad2(p.hh) + ':' + pad2(p.mm));
   }
 
   function formatJalali(str) {
@@ -742,8 +779,8 @@
   }
 
   function nowTime() {
-    var d = new Date();
-    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    var p = tehranDateParts(new Date());
+    return pad2(p.hh) + ':' + pad2(p.mm);
   }
 
   // ---------- پیام شناور (Toast) ----------

@@ -424,9 +424,21 @@
     if (!orderModal.hidden) closeOrderModal();
   });
 
+  function syncCulturalFromReservation() {
+    var res = findActiveReservationForGuest(customerName.value, normalizePhone(phone.value));
+    if (res) {
+      isCultural.checked = Boolean(res.is_cultural);
+      recalc();
+    }
+  }
+
   quantity.addEventListener('input', function () { setMsg(orderMsg, ''); recalc(); });
   manualDiscount.addEventListener('input', function () { setMsg(orderMsg, ''); recalc(); });
   isCultural.addEventListener('change', function () { setMsg(orderMsg, ''); recalc(); });
+  customerName.addEventListener('input', syncCulturalFromReservation);
+  customerName.addEventListener('change', syncCulturalFromReservation);
+  phone.addEventListener('input', syncCulturalFromReservation);
+  phone.addEventListener('change', syncCulturalFromReservation);
 
   async function init() {
     var user = await KM.requireSession();

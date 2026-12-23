@@ -247,11 +247,23 @@
     if (food) openOrder(food);
   });
 
+  function syncCulturalFromReservation() {
+    var res = findActiveReservationForGuest(nameInput.value, phoneInput.value);
+    if (res) {
+      culturalInput.checked = Boolean(res.is_cultural);
+      recalc();
+    }
+  }
+
   [quantityInput, manualInput, foodInput].forEach(function (input) {
     input.addEventListener('input', function () {
       setMsg('');
       recalc();
     });
+  });
+  [nameInput, phoneInput].forEach(function (input) {
+    input.addEventListener('input', syncCulturalFromReservation);
+    input.addEventListener('change', syncCulturalFromReservation);
   });
   culturalInput.addEventListener('change', function () {
     setMsg('');

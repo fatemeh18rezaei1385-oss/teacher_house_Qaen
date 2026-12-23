@@ -3,8 +3,10 @@ import { AppError } from '../middleware/errorHandler.js';
 import {
   CEREMONY_DB_TO_API_TYPE,
   calculateCeremonyPricing,
+  resolveCeremonyRates,
   resolveCeremonyType,
 } from '../services/ceremonyPricingService.js';
+import { getAllSettings } from '../services/settingsService.js';
 import { recordAuditLog } from '../utils/audit.js';
 import { parseReservationDate } from '../utils/jalaliDate.js';
 import { normalizeDigits, normalizePhone } from '../utils/normalizeDigits.js';
@@ -257,6 +259,10 @@ export async function createCeremony(req, res, next) {
         ];
       }
 
+      const settingsList = await getAllSettings(client);
+      const settingsMap = Object.fromEntries(settingsList.map((item) => [item.key, item.value]));
+      const activeRates = resolveCeremonyRates(settingsMap);
+
       const pricing = calculateCeremonyPricing({
         dbType: resolvedType.dbType,
         durationHours,
@@ -266,6 +272,7 @@ export async function createCeremony(req, res, next) {
         foodQuantity,
         isCultural,
         manualDiscountPercent,
+        rates: activeRates,
       });
 
       let insertedRow;
@@ -485,6 +492,10 @@ export async function updateCeremony(req, res, next) {
       const endDate = new Date(startDate.getTime() + durationHours * 60 * 60 * 1000);
       const eventDateJalali = getTehranJalaliFromDate(startDate);
 
+      const settingsList = await getAllSettings(client);
+      const settingsMap = Object.fromEntries(settingsList.map((item) => [item.key, item.value]));
+      const activeRates = resolveCeremonyRates(settingsMap);
+
       const pricing = calculateCeremonyPricing({
         dbType: resolvedType.dbType,
         durationHours,
@@ -494,6 +505,7 @@ export async function updateCeremony(req, res, next) {
         foodQuantity,
         isCultural,
         manualDiscountPercent,
+        rates: activeRates,
       });
 
       let updatedRow;
