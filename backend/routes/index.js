@@ -7,6 +7,7 @@ import foodsRoutes from './foods.js';
 import foodOrdersRoutes from './foodOrders.js';
 import cateringItemsRoutes from './cateringItems.js';
 import cateringOrdersRoutes from './cateringOrders.js';
+import ceremoniesRoutes from './ceremonies.js';
 
 const router = express.Router();
 
@@ -32,9 +33,9 @@ router.use('/foods', foodsRoutes);
 router.use('/food-orders', foodOrdersRoutes);
 router.use('/catering-items', cateringItemsRoutes);
 router.use('/catering-orders', cateringOrdersRoutes);
+router.use('/ceremonies', ceremoniesRoutes);
 
 // مسیرهای ماژول‌های API در مراحل بعدی در این فایل متصل می‌شوند:
-// router.use('/ceremonies', ceremoniesRoutes);
 // router.use('/costs', costsRoutes);
 // router.use('/inventory', inventoryRoutes);
 // router.use('/invoices', invoicesRoutes);
