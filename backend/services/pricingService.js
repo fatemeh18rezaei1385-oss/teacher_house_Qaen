@@ -67,3 +67,55 @@ export function calculateSuiteReservationPricing({
     final_amount: finalAmount,
   };
 }
+
+/**
+ * محاسبه قیمت سفارش غذا یا نوشیدنی سمت سرور (مبالغ عدد صحیح به تومان - BIGINT).
+ * همخوان با chk_food_orders_amounts و chk_catering_orders_amounts در PostgreSQL.
+ *
+ * @param {object} params
+ * @param {number | string} params.unitPrice قیمت واحد قفل‌شده از جدول منو
+ * @param {number} params.quantity تعداد (عدد صحیح مثبت)
+ * @param {boolean} params.isCultural آیا مشتری/رزرو مشمول تخفیف فرهنگی است؟
+ * @param {number} [params.culturalDiscountPercent=10] درصد تخفیف فرهنگی (پیش‌فرض ۱۰٪)
+ * @param {number} [params.manualDiscountPercent=0] درصد تخفیف دستی (۰ تا ۱۰۰)
+ */
+export function calculateOrderLinePricing({
+  unitPrice,
+  quantity,
+  isCultural,
+  culturalDiscountPercent = 10,
+  manualDiscountPercent = 0,
+}) {
+  const unit = Number(unitPrice);
+  if (!Number.isSafeInteger(unit) || unit <= 0) {
+    throw new AppError('قیمت واحد آیتم نامعتبر است.', 500, 'INTERNAL_SERVER_ERROR');
+  }
+
+  if (!Number.isSafeInteger(quantity) || quantity < 1) {
+    throw new AppError('تعداد سفارش باید عدد صحیح مثبت باشد.', 400, 'VALIDATION_ERROR');
+  }
+
+  const manualPct = Number(manualDiscountPercent);
+  if (!Number.isFinite(manualPct) || manualPct < 0 || manualPct > 100) {
+    throw new AppError('درصد تخفیف دستی باید عددی بین ۰ تا ۱۰۰ باشد.', 400, 'VALIDATION_ERROR');
+  }
+
+  const normalizedManualPct = Math.round(manualPct * 100) / 100;
+  const baseAmount = unit * quantity;
+  const culturalDiscountAmount = isCultural
+    ? Math.round(baseAmount * (culturalDiscountPercent / 100))
+    : 0;
+  const afterCultural = baseAmount - culturalDiscountAmount;
+  const manualDiscountAmount = Math.round(afterCultural * (normalizedManualPct / 100));
+  const finalAmount = Math.max(afterCultural - manualDiscountAmount, 0);
+
+  return {
+    unit_price: unit,
+    quantity,
+    base_amount: baseAmount,
+    cultural_discount_amount: culturalDiscountAmount,
+    manual_discount_percent: normalizedManualPct,
+    manual_discount_amount: manualDiscountAmount,
+    final_amount: finalAmount,
+  };
+}

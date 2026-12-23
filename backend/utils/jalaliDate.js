@@ -177,3 +177,19 @@ export function parseReservationDate(rawDate) {
 export function calculateNights(checkInParsed, checkOutParsed) {
   return checkOutParsed.jdn - checkInParsed.jdn;
 }
+
+/**
+ * دریافت تاریخ شمسی امروز (YYYY/MM/DD) در منطقه زمانی Asia/Tehran.
+ * @returns {string}
+ */
+export function getTodayJalali() {
+  const tehranIso = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tehran',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+
+  const parsed = parseReservationDate(tehranIso);
+  return parsed ? parsed.jalali : '1405/01/01';
+}
