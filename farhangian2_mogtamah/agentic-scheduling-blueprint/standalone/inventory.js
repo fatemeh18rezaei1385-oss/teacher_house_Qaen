@@ -1,13 +1,12 @@
 /*
  * خانه معلم — مدیریت انبار
- * کالاها در khane_moallem_inventory و تراکنش‌های مصرف در khane_moallem_inventory_logs ذخیره می‌شوند.
+ * تمام کالاها و تراکنش‌های مصرف از APIهای بک‌اند (/api/inventory) خوانده و ذخیره می‌شوند (بدون localStorage).
  */
 (function () {
   'use strict';
 
   var KM = window.KhaneMoallem;
   var faNum = KM.faNum;
-  var faDigits = KM.faDigits;
   var toEnglishDigits = KM.toEnglishDigits;
 
   var form = document.getElementById('itemForm');
@@ -34,6 +33,7 @@
   var editUnit = document.getElementById('editUnit');
   var editStock = document.getElementById('editStock');
 
+  var itemsList = [];
   var activeItemId = null;
   var editingItemId = null;
 
@@ -48,12 +48,28 @@
     return faNum(Math.round(value * 100) / 100);
   }
 
-  function render() {
-    var list = KM.getInventory();
-    body.textContent = '';
-    countEl.textContent = faNum(list.length) + ' کالا';
+  function findItem(id) {
+    for (var i = 0; i < itemsList.length; i++) {
+      if (itemsList[i].id === id) return itemsList[i];
+    }
+    return null;
+  }
 
-    if (!list.length) {
+  function applyRoleState() {
+    var isAdmin = KM.isAdmin();
+    var controls = form.querySelectorAll('input, select, button');
+    for (var i = 0; i < controls.length; i++) {
+      controls[i].disabled = !isAdmin;
+    }
+  }
+
+  function render() {
+    var isAdmin = KM.isAdmin();
+
+    body.textContent = '';
+    countEl.textContent = faNum(itemsList.length) + ' کالا';
+
+    if (!itemsList.length) {
       var emptyRow = document.createElement('tr');
       emptyRow.className = 'empty-row';
       var emptyCell = document.createElement('td');
@@ -64,8 +80,8 @@
       return;
     }
 
-    list.forEach(function (item) {
-      var low = KM.isLowStock(item);
+    itemsList.forEach(function (item) {
+      var low = item.is_low_stock != null ? Boolean(item.is_low_stock) : KM.isLowStock(item);
       var tr = document.createElement('tr');
       if (low) tr.className = 'row-low';
 
@@ -77,11 +93,11 @@
 
       var stockCell = document.createElement('td');
       stockCell.className = 'stock-cell';
-      stockCell.textContent = fmtQty(item.stock) + ' ' + (item.unit || '');
+      stockCell.textContent = fmtQty(item.current_stock) + ' ' + (item.unit || '');
 
       var minCell = document.createElement('td');
       minCell.className = 'num';
-      minCell.textContent = fmtQty(item.minStock) + ' ' + (item.unit || '');
+      minCell.textContent = fmtQty(item.min_stock) + ' ' + (item.unit || '');
 
       var statusCell = document.createElement('td');
       var badge = document.createElement('span');
@@ -91,29 +107,32 @@
 
       var actionCell = document.createElement('td');
       actionCell.className = 'actions-cell';
+
       var outBtn = document.createElement('button');
       outBtn.type = 'button';
       outBtn.className = 'out-btn';
       outBtn.textContent = 'ثبت مصرف / خروج';
       outBtn.addEventListener('click', function () { openModal(item.id); });
-
-      var editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'edit-item-btn';
-      editBtn.textContent = '✏️ ویرایش';
-      editBtn.title = 'ویرایش مشخصات کالا';
-      editBtn.addEventListener('click', function () { openEdit(item.id); });
-
-      var delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'del-item-btn';
-      delBtn.textContent = '🗑️ حذف کالا';
-      delBtn.title = 'حذف کالا از انبار';
-      delBtn.addEventListener('click', function () { removeItem(item.id); });
-
       actionCell.appendChild(outBtn);
-      actionCell.appendChild(editBtn);
-      actionCell.appendChild(delBtn);
+
+      if (isAdmin) {
+        var editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'edit-item-btn';
+        editBtn.textContent = '✏️ ویرایش';
+        editBtn.title = 'ویرایش مشخصات کالا';
+        editBtn.addEventListener('click', function () { openEdit(item.id); });
+
+        var delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'del-item-btn';
+        delBtn.textContent = '🗑️ حذف کالا';
+        delBtn.title = 'حذف کالا از انبار';
+        delBtn.addEventListener('click', function () { removeItem(item.id); });
+
+        actionCell.appendChild(editBtn);
+        actionCell.appendChild(delBtn);
+      }
 
       tr.appendChild(nameCell);
       tr.appendChild(unitCell);
@@ -125,48 +144,62 @@
     });
   }
 
-  // حذف کالا فقط از آرایه انبار؛ تاریخچه مصرف (logs) دست نمی‌خورد.
-  function removeItem(id) {
+  async function loadInventory() {
+    try {
+      var list = await KM.apiFetch('/api/inventory');
+      itemsList = Array.isArray(list) ? list : [];
+    } catch (e) {
+      itemsList = [];
+    }
+    render();
+  }
+
+  async function removeItem(id) {
+    if (!KM.isAdmin()) {
+      KM.showToast('حذف کالا فقط برای مدیر مجاز است.', 'error');
+      return;
+    }
     var item = findItem(id);
     if (!item) return;
 
     var ok = window.confirm(
-      'آیا از حذف کالای ' + (item.name || '') + ' از انبار مطمئن هستید؟ این عمل قابل بازگشت نیست.'
+      'آیا از حذف کالای ' + (item.name || '') + ' از انبار مطمئن هستید؟'
     );
     if (!ok) return;
 
-    var remaining = KM.getInventory().filter(function (i) { return i.id !== id; });
-    if (!KM.saveInventory(remaining)) {
-      KM.showToast('ذخیره تغییرات ممکن نشد. دوباره تلاش کنید.', 'error');
-      return;
-    }
-
-    if (activeItemId === id) closeModal();
-    render();
-    KM.showToast('کالای ' + item.name + ' با موفقیت از انبار حذف شد.');
-  }
-
-  function findItem(id) {
-    return KM.getInventory().filter(function (i) { return i.id === id; })[0] || null;
+    try {
+      await KM.apiFetch('/api/inventory/' + encodeURIComponent(id), { method: 'DELETE' });
+      if (activeItemId === id) closeModal();
+      await loadInventory();
+      KM.showToast('کالای ' + item.name + ' با موفقیت از انبار حذف شد.');
+    } catch (e) {}
   }
 
   // ---------- ویرایش کالا ----------
 
+  function ensureUnitOption(unit) {
+    for (var i = 0; i < editUnit.options.length; i++) {
+      if (editUnit.options[i].value === unit) return;
+    }
+    var opt = document.createElement('option');
+    opt.value = unit;
+    opt.textContent = unit;
+    editUnit.appendChild(opt);
+  }
+
   function openEdit(id) {
+    if (!KM.isAdmin()) {
+      KM.showToast('ویرایش کالا فقط برای مدیر مجاز است.', 'error');
+      return;
+    }
     var item = findItem(id);
     if (!item) return;
     editingItemId = id;
     editName.value = item.name || '';
     var unit = item.unit || 'کیلو';
-    var known = ['کیلو', 'کیسه', 'دبه'];
-    if (known.indexOf(unit) === -1) {
-      var opt = document.createElement('option');
-      opt.value = unit;
-      opt.textContent = unit;
-      editUnit.appendChild(opt);
-    }
+    ensureUnitOption(unit);
     editUnit.value = unit;
-    editStock.value = String(item.stock != null ? item.stock : 0);
+    editStock.value = String(item.current_stock != null ? item.current_stock : 0);
     editModal.hidden = false;
     editName.focus();
   }
@@ -176,7 +209,7 @@
     editingItemId = null;
   }
 
-  editForm.addEventListener('submit', function (e) {
+  editForm.addEventListener('submit', async function (e) {
     e.preventDefault();
     if (!editingItemId) return;
 
@@ -192,47 +225,36 @@
       return;
     }
 
-    var newStock = num(editStock.value);
+    var newStock = Math.round(num(editStock.value) * 100) / 100;
     var unit = editUnit.value;
-    var list = KM.getInventory();
-    var found = false;
 
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].id === editingItemId) {
-        list[i].name = name;
-        list[i].unit = unit;
-        list[i].stock = Math.round(newStock * 100) / 100;
-        list[i].updatedAt = Date.now();
-        found = true;
-        break;
-      }
-    }
-
-    if (!found) {
+    try {
+      await KM.apiFetch('/api/inventory/' + encodeURIComponent(editingItemId), {
+        method: 'PUT',
+        body: {
+          name: name,
+          unit: unit,
+          current_stock: newStock
+        }
+      });
       closeEdit();
-      return;
-    }
-    if (!KM.saveInventory(list)) {
-      KM.showToast('ذخیره تغییرات ممکن نشد. دوباره تلاش کنید.', 'error');
-      return;
-    }
-
-    // تاریخچه مصرف (logs) دست نمی‌خورد و فقط خود کالا به‌روز می‌شود.
-    closeEdit();
-    render();
-    KM.showToast('کالای ' + name + ' با موفقیت ویرایش شد.');
+      await loadInventory();
+      KM.showToast('کالای ' + name + ' با موفقیت ویرایش شد.');
+    } catch (err) {}
   });
 
   document.getElementById('closeEditModal').addEventListener('click', closeEdit);
   document.getElementById('cancelEdit').addEventListener('click', closeEdit);
   editModal.addEventListener('click', function (e) { if (e.target === editModal) closeEdit(); });
 
+  // ---------- ثبت مصرف / خروج ----------
+
   function openModal(id) {
     var item = findItem(id);
     if (!item) return;
     activeItemId = id;
     useItemName.textContent = item.name || '—';
-    useItemStock.textContent = fmtQty(item.stock) + ' ' + (item.unit || '');
+    useItemStock.textContent = fmtQty(item.current_stock) + ' ' + (item.unit || '');
     useAmount.value = '';
     useDesc.value = '';
     useDate.value = KM.todayJalali();
@@ -245,8 +267,12 @@
     activeItemId = null;
   }
 
-  form.addEventListener('submit', function (e) {
+  form.addEventListener('submit', async function (e) {
     e.preventDefault();
+    if (!KM.isAdmin()) {
+      KM.showToast('افزودن کالای جدید فقط برای مدیر مجاز است.', 'error');
+      return;
+    }
 
     var name = nameInput.value.trim();
     if (!name) {
@@ -260,29 +286,26 @@
       return;
     }
 
-    var item = {
-      id: KM.makeId(),
-      name: name,
-      unit: unitInput.value,
-      stock: num(stockInput.value),
-      minStock: minInput.value.trim() === '' ? 2 : num(minInput.value),
-      createdAt: Date.now()
-    };
+    var minStockVal = minInput.value.trim() === '' ? 2 : num(minInput.value);
 
-    var list = KM.getInventory();
-    list.push(item);
-    if (!KM.saveInventory(list)) {
-      KM.showToast('ذخیره کالا ممکن نشد. دوباره تلاش کنید.', 'error');
-      return;
-    }
-
-    form.reset();
-    minInput.value = '۲';
-    render();
-    KM.showToast('کالا به انبار اضافه شد.');
+    try {
+      await KM.apiFetch('/api/inventory', {
+        method: 'POST',
+        body: {
+          name: name,
+          unit: unitInput.value,
+          current_stock: num(stockInput.value),
+          min_stock: minStockVal
+        }
+      });
+      form.reset();
+      minInput.value = '۲';
+      await loadInventory();
+      KM.showToast('کالا به انبار اضافه شد.');
+    } catch (err) {}
   });
 
-  useForm.addEventListener('submit', function (e) {
+  useForm.addEventListener('submit', async function (e) {
     e.preventDefault();
 
     var item = findItem(activeItemId);
@@ -297,7 +320,7 @@
       useAmount.focus();
       return;
     }
-    if (amount > (Number(item.stock) || 0)) {
+    if (amount > (Number(item.current_stock) || 0)) {
       KM.showToast('تعداد مصرفی از موجودی بیشتر است.', 'error');
       useAmount.focus();
       return;
@@ -310,43 +333,24 @@
       return;
     }
 
-    var date = KM.jalaliString(parsedDate.jy, parsedDate.jm, parsedDate.jd);
     var desc = useDesc.value.trim();
+    var noteDate = KM.jalaliAsciiString(parsedDate.jy, parsedDate.jm, parsedDate.jd);
+    var finalDesc = desc ? (desc + ' (' + noteDate + ')') : ('مصرف انبار — ' + noteDate);
 
-    var list = KM.getInventory();
-    var saved = false;
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].id === item.id) {
-        list[i].stock = Math.round(((Number(list[i].stock) || 0) - amount) * 100) / 100;
-        saved = true;
-        break;
-      }
-    }
-    if (!saved) {
+    try {
+      await KM.apiFetch('/api/inventory/transactions', {
+        method: 'POST',
+        body: {
+          item_id: item.id,
+          transaction_type: 'out',
+          quantity: amount,
+          description: finalDesc
+        }
+      });
       closeModal();
-      return;
-    }
-    if (!KM.saveInventory(list)) {
-      KM.showToast('ذخیره تغییرات ممکن نشد. دوباره تلاش کنید.', 'error');
-      return;
-    }
-
-    var logs = KM.getInventoryLogs();
-    logs.push({
-      id: KM.makeId(),
-      itemId: item.id,
-      itemName: item.name,
-      unit: item.unit,
-      amount: amount,
-      date: date,
-      description: desc,
-      createdAt: Date.now()
-    });
-    KM.saveInventoryLogs(logs);
-
-    closeModal();
-    render();
-    KM.showToast('مصرف ' + fmtQty(amount) + ' ' + (item.unit || '') + ' از «' + item.name + '» ثبت شد.');
+      await loadInventory();
+      KM.showToast('مصرف ' + fmtQty(amount) + ' ' + (item.unit || '') + ' از «' + item.name + '» ثبت شد.');
+    } catch (err) {}
   });
 
   document.getElementById('closeUseModal').addEventListener('click', closeModal);
@@ -360,5 +364,10 @@
 
   if (KM.attachDatePicker) KM.attachDatePicker(useDate, useDateBtn);
 
-  render();
+  (async function init() {
+    var user = await KM.requireSession();
+    if (!user) return;
+    applyRoleState();
+    await loadInventory();
+  })();
 })();

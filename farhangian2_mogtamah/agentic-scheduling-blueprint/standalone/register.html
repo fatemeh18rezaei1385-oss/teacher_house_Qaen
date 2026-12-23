@@ -103,8 +103,11 @@
       e.preventDefault();
       setMsg('', '');
       if (!username.value.trim()) return setMsg('err', 'نام کاربری را وارد کنید.');
-      // Prototype only: real reset-token delivery is implemented in backend ForgotPassword.
-      setMsg('ok', 'فرم بازیابی آماده است؛ ارسال واقعی پس از اتصال backend انجام می‌شود.');
+      // در بک‌اند فعلی مسیر ثبت‌نام عمومی/بازیابی رمز وجود ندارد و ایجاد یا بازنشانی حساب فقط توسط مدیر سامانه انجام می‌شود.
+      setMsg(
+        'ok',
+        'ایجاد حساب جدید یا بازنشانی رمز عبور فقط توسط مدیر سامانه انجام می‌شود. لطفاً با مدیریت تماس بگیرید یا از صفحه ورود وارد شوید.'
+      );
     });
   })();
 </script>

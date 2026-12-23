@@ -1,6 +1,6 @@
 /*
  * خانه معلم — دفتر روزانه گزارش‌ها
- * تسویه‌شده‌ها از khane_moallem_paid_invoices و مشتریان حاضر از آرایه‌های فعال خوانده می‌شوند.
+ * تمام داده‌ها از APIهای بک‌اند (/api/reports/* و /api/suites) خوانده می‌شوند (بدون localStorage).
  * همه مبالغ در گزارش به تومان هستند.
  */
 (function () {
@@ -40,6 +40,18 @@
   var statNet = document.getElementById('statNet');
   var netCard = document.getElementById('netCard');
 
+  var PAYMENT_LABELS = {
+    cash: 'نقدی',
+    card: 'کارت به کارت',
+    card_to_card: 'کارت به کارت',
+    cheque: 'چک',
+    online_demo: 'درگاه',
+    gateway_demo: 'درگاه'
+  };
+
+  var currentInvoices = [];
+  var toastTimer = null;
+
   function money(n) {
     return faNum(Math.round(Number(n) || 0)) + ' تومان';
   }
@@ -55,23 +67,42 @@
     return toEnglishDigits(value || '').replace(/\D/g, '');
   }
 
-  function customerKey(rec) {
-    var phone = normPhone(rec.phone);
-    return phone ? 'p:' + phone : 'n:' + String(rec.customerName || '').trim();
+  function selectedParsedDate() {
+    var p = KM.parseJalali(dateInput.value);
+    return p || KM.todayJalaliObj();
   }
 
-  function selectedDate() {
-    var p = KM.parseJalali(dateInput.value);
-    return p ? KM.jalaliString(p.jy, p.jm, p.jd) : KM.todayJalali();
+  function selectedDateDisplay() {
+    var p = selectedParsedDate();
+    return KM.jalaliString(p.jy, p.jm, p.jd);
+  }
+
+  function selectedDateAscii() {
+    var p = selectedParsedDate();
+    return KM.jalaliAsciiString(p.jy, p.jm, p.jd);
+  }
+
+  function showToast(text) {
+    if (!toast) return;
+    toast.textContent = text;
+    toast.classList.add('is-visible');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toast.classList.remove('is-visible');
+    }, 3200);
+  }
+
+  function applyRoleState() {
+    var isAdmin = KM.isAdmin();
+    if (netCard) netCard.hidden = !isAdmin;
+    if (deleteDayBtn) deleteDayBtn.hidden = !isAdmin;
+    if (clearAllBtn) clearAllBtn.hidden = !isAdmin;
   }
 
   // ---------- بخش الف: تسویه‌شده‌ها ----------
 
-  function paidForDate(date) {
-    return KM.getPaidInvoices().filter(function (invoice) { return invoice.date === date; });
-  }
-
   function renderPaid(invoices) {
+    var isAdmin = KM.isAdmin();
     paidBody.textContent = '';
     paidCount.textContent = faNum(invoices.length) + ' فاکتور';
     paidEmpty.hidden = invoices.length > 0;
@@ -82,40 +113,32 @@
 
       var nameCell = document.createElement('td');
       nameCell.className = 'name-cell';
-      nameCell.textContent = invoice.customerName || '—';
+      nameCell.textContent = invoice.customer_name || '—';
 
       var phoneCell = document.createElement('td');
-      phoneCell.textContent = invoice.phone ? faDigits(invoice.phone) : '—';
+      phoneCell.textContent = invoice.customer_phone ? faDigits(invoice.customer_phone) : '—';
 
       var servicesCell = document.createElement('td');
-      servicesCell.textContent = Array.isArray(invoice.services) && invoice.services.length
-        ? invoice.services.join('، ')
-        : '—';
+      servicesCell.textContent = invoice.invoice_number || '—';
 
       var totalCell = document.createElement('td');
       totalCell.className = 'num strong';
-      totalCell.textContent = money(invoice.total);
+      totalCell.textContent = money(invoice.final_amount);
 
       var timeCell = document.createElement('td');
       timeCell.className = 'num';
-      timeCell.textContent = invoice.time ? faDigits(invoice.time) : '—';
+      timeCell.textContent = invoice.paid_at ? KM.formatTimeFromISO(invoice.paid_at) : '—';
 
       var payCell = document.createElement('td');
-      var method = invoice.paymentMethod || 'ثبت نشده';
+      var methodLabel = PAYMENT_LABELS[invoice.payment_method] || invoice.payment_method || 'ثبت نشده';
       var payBadge = document.createElement('span');
-      payBadge.className = 'pay-method-badge' + (method === 'چک' ? ' is-check' : '');
-      payBadge.textContent = method;
+      payBadge.className = 'pay-method-badge' + (methodLabel === 'چک' ? ' is-check' : '');
+      payBadge.textContent = methodLabel;
       payCell.appendChild(payBadge);
-      if (invoice.checkDetails && invoice.checkDetails.dueDate) {
-        var due = document.createElement('span');
-        due.className = 'pay-check-sub';
-        due.textContent = 'سررسید: ' + faDigits(invoice.checkDetails.dueDate);
-        payCell.appendChild(due);
-      }
-      if (invoice.paymentNote) {
+      if (invoice.payment_reference) {
         var noteSpan = document.createElement('span');
         noteSpan.className = 'pay-note-sub';
-        noteSpan.textContent = invoice.paymentNote;
+        noteSpan.textContent = invoice.payment_reference;
         payCell.appendChild(noteSpan);
       }
 
@@ -123,12 +146,19 @@
       statusCell.appendChild(statusBadge('paid', 'تسویه‌شده'));
 
       var actionCell = document.createElement('td');
-      var delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'del-invoice-btn';
-      delBtn.textContent = 'حذف دستی';
-      delBtn.addEventListener('click', function () { deleteInvoice(invoice.id); });
-      actionCell.appendChild(delBtn);
+      if (isAdmin) {
+        var delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'del-invoice-btn';
+        delBtn.textContent = 'حذف روزانه';
+        delBtn.title = 'حذف تکی فاکتور فعال نیست؛ از دکمه حذف گزارش همین روز استفاده کنید.';
+        delBtn.addEventListener('click', function () {
+          showToast('برای حذف آرشیو این تاریخ از دکمه «پاک کردن گزارش این روز» استفاده کنید.');
+        });
+        actionCell.appendChild(delBtn);
+      } else {
+        actionCell.textContent = '—';
+      }
 
       tr.appendChild(nameCell);
       tr.appendChild(phoneCell);
@@ -144,71 +174,32 @@
 
   // ---------- بخش ب: در حال اقامت ----------
 
-  function activeGroups() {
-    var map = {};
-
-    function add(rec, kind, amountToman, suiteName, checkIn) {
-      var key = customerKey(rec);
-      if (!map[key]) {
-        map[key] = {
-          name: rec.customerName || '—',
-          phone: normPhone(rec.phone),
-          suites: [],
-          checkIn: '',
-          total: 0
-        };
-      }
-      var group = map[key];
-      if (suiteName && group.suites.indexOf(suiteName) === -1) group.suites.push(suiteName);
-      if (checkIn && (!group.checkIn || checkIn < group.checkIn)) group.checkIn = checkIn;
-      group.total += Number(amountToman) || 0;
-    }
-
-    KM.activeReservations().forEach(function (r) {
-      add(r, 'سوئیت', Number(r.totalPrice) || 0, r.suiteName, r.checkIn);
-    });
-
-    KM.getFoodOrders().filter(function (r) { return !r.settled; }).forEach(function (r) {
-      add(r, 'غذا', Number(r.totalPrice) || 0, null, null);
-    });
-
-    KM.getHallEvents().filter(function (r) { return !r.settled; }).forEach(function (r) {
-      add(r, 'مراسم', Number(r.totalPrice) || 0, null, r.date);
-    });
-
-    KM.getCateringOrders().filter(function (r) { return !r.settled; }).forEach(function (r) {
-      add(r, 'نوشیدنی', Number(r.totalPrice) || 0, null, null);
-    });
-
-    return Object.keys(map).map(function (k) { return map[k]; });
-  }
-
-  function renderStay(groups) {
+  function renderStay(list) {
     stayBody.textContent = '';
-    stayCount.textContent = faNum(groups.length) + ' مشتری';
-    stayEmpty.hidden = groups.length > 0;
+    stayCount.textContent = faNum(list.length) + ' رزرو';
+    stayEmpty.hidden = list.length > 0;
 
-    groups.forEach(function (group) {
+    list.forEach(function (item) {
       var tr = document.createElement('tr');
       tr.className = 'row-stay';
 
       var nameCell = document.createElement('td');
       nameCell.className = 'name-cell';
-      nameCell.textContent = group.name;
+      nameCell.textContent = item.guest_name || '—';
 
       var phoneCell = document.createElement('td');
-      phoneCell.textContent = group.phone ? faDigits(group.phone) : '—';
+      phoneCell.textContent = item.guest_phone ? faDigits(item.guest_phone) : '—';
 
       var suiteCell = document.createElement('td');
-      suiteCell.textContent = group.suites.length ? group.suites.join('، ') : '—';
+      suiteCell.textContent = item.suite_name || '—';
 
       var checkInCell = document.createElement('td');
       checkInCell.className = 'num';
-      checkInCell.textContent = group.checkIn ? faDigits(group.checkIn) : '—';
+      checkInCell.textContent = item.check_in_date ? faDigits(item.check_in_date) : '—';
 
       var totalCell = document.createElement('td');
       totalCell.className = 'num strong';
-      totalCell.textContent = money(group.total);
+      totalCell.textContent = money(item.final_amount);
 
       var statusCell = document.createElement('td');
       statusCell.appendChild(statusBadge('stay', 'در حال اقامت'));
@@ -225,28 +216,24 @@
 
   // ---------- بخش ج: در حال نظافت ----------
 
-  function cleaningReservations() {
-    return KM.getReservations().filter(function (r) { return r.status === 'cleaning'; });
-  }
-
-  function renderCleaning(list) {
+  function renderCleaning(suites) {
     cleaningBody.textContent = '';
-    cleaningCount.textContent = faNum(list.length) + ' سوئیت';
-    cleaningEmpty.hidden = list.length > 0;
+    cleaningCount.textContent = faNum(suites.length) + ' سوئیت';
+    cleaningEmpty.hidden = suites.length > 0;
 
-    list.forEach(function (r) {
+    suites.forEach(function (suite) {
       var tr = document.createElement('tr');
       tr.className = 'row-cleaning';
 
       var nameCell = document.createElement('td');
       nameCell.className = 'name-cell';
-      nameCell.textContent = r.customerName || '—';
+      nameCell.textContent = '—';
 
       var phoneCell = document.createElement('td');
-      phoneCell.textContent = r.phone ? faDigits(r.phone) : '—';
+      phoneCell.textContent = '—';
 
       var suiteCell = document.createElement('td');
-      suiteCell.textContent = r.suiteName || '—';
+      suiteCell.textContent = suite.name || ('سوئیت ' + suite.id);
 
       var statusCell = document.createElement('td');
       statusCell.appendChild(statusBadge('cleaning', 'در حال نظافت'));
@@ -259,82 +246,70 @@
     });
   }
 
-  // ---------- حذف دستی رکورد تسویه‌شده ----------
-
-  function deleteInvoice(id) {
-    var invoice = KM.getPaidInvoices().filter(function (inv) { return inv.id === id; })[0];
-    if (!invoice) return;
-
-    var ok = window.confirm(
-      'رکورد تسویه‌شده «' + (invoice.customerName || '—') + '» به مبلغ ' + money(invoice.total) +
-      ' برای همیشه حذف شود؟'
-    );
-    if (!ok) return;
-
-    var remaining = KM.getPaidInvoices().filter(function (inv) { return inv.id !== id; });
-    if (!KM.savePaidInvoices(remaining)) {
-      showToast('ذخیره تغییرات ممکن نشد. دوباره تلاش کنید.');
-      return;
-    }
-
-    // اگر رکورد امروز بود، همان مبلغ از صندوق امروز کم می‌شود.
-    if (invoice.date === KM.todayJalali()) {
-      var left = Math.max(0, KM.getRevenue() - (Number(invoice.total) || 0));
-      if (KM.setRevenue) KM.setRevenue(left);
-    }
-
-    render();
-    showToast('رکورد تسویه‌شده حذف شد.');
-  }
-
   // ---------- رندر کلی ----------
 
-  var currentInvoices = [];
+  async function render() {
+    var displayDate = selectedDateDisplay();
+    var asciiDate = selectedDateAscii();
+    if (dateInput.value !== displayDate) dateInput.value = displayDate;
+    printDate.textContent = 'تاریخ گزارش: ' + faDigits(displayDate);
+    if (tabMsg) tabMsg.textContent = '';
 
-  function render() {
-    var date = selectedDate();
-    if (dateInput.value !== date) dateInput.value = date;
-    printDate.textContent = 'تاریخ گزارش: ' + faDigits(date);
+    var results = await Promise.allSettled([
+      KM.apiFetch('/api/reports/daily?date=' + encodeURIComponent(asciiDate)),
+      KM.apiFetch('/api/suites?status=cleaning', { silent: true })
+    ]);
 
-    var invoices = paidForDate(date);
-    var totalRevenue = invoices.reduce(function (sum, inv) { return sum + (Number(inv.total) || 0); }, 0);
+    var report = results[0].status === 'fulfilled' && results[0].value ? results[0].value : null;
+    var cleaningSuites = results[1].status === 'fulfilled' && Array.isArray(results[1].value)
+      ? results[1].value
+      : [];
 
-    // مهمان‌های تسویه‌شده = مشتریان یکتا
+    var invoices = report && Array.isArray(report.settled_invoices) ? report.settled_invoices : [];
+    var activeList = report && Array.isArray(report.active_reservations_list)
+      ? report.active_reservations_list
+      : [];
+    var totalRevenue = report ? Number(report.revenue) || 0 : 0;
+    var totalCosts = report ? Number(report.costs) || 0 : 0;
+    var net = report && report.net_profit != null ? Number(report.net_profit) : (totalRevenue - totalCosts);
+
     var guests = {};
     invoices.forEach(function (inv) {
-      var key = normPhone(inv.phone) ? 'p:' + normPhone(inv.phone) : 'n:' + String(inv.customerName || '').trim();
+      var ph = normPhone(inv.customer_phone);
+      var key = ph ? 'p:' + ph : 'n:' + String(inv.customer_name || '').trim();
       guests[key] = true;
     });
 
     statRevenue.textContent = money(totalRevenue);
-
-    // هزینه‌ها و سود خالص همین تاریخ
-    var totalCosts = KM.totalCostsForDate(date);
-    var net = totalRevenue - totalCosts;
     if (statCosts) statCosts.textContent = money(totalCosts);
-    if (statNet) statNet.textContent = money(net);
-    if (netCard) netCard.className = 'stat-card ' + (net < 0 ? 'is-loss' : 'is-profit');
+    if (KM.isAdmin()) {
+      if (statNet) statNet.textContent = money(net);
+      if (netCard) netCard.className = 'stat-card ' + (net < 0 ? 'is-loss' : 'is-profit');
+    }
 
     statGuests.textContent = faNum(Object.keys(guests).length) + ' نفر';
-    statOccupied.textContent = faNum(KM.activeReservations().length) + ' سوئیت';
+    var activeCount = report ? Number(report.active_reservations) || activeList.length : 0;
+    statOccupied.textContent = faNum(activeCount) + ' سوئیت';
 
     currentInvoices = invoices;
     renderPaid(invoices);
-    renderStay(activeGroups());
+    renderStay(activeList);
+    renderCleaning(cleaningSuites);
 
-    var cleaning = cleaningReservations();
-    renderCleaning(cleaning);
-
-    // رنگ کارت سوئیت‌ها بر اساس وضعیت
-    occupiedCard.className = 'stat-card ' + (cleaning.length ? 'is-cleaning' : (KM.activeReservations().length ? 'is-occupied' : 'is-free'));
-    statOccupiedNote.hidden = cleaning.length === 0;
-    statOccupiedNote.textContent = cleaning.length ? faNum(cleaning.length) + ' سوئیت در حال نظافت' : '';
+    occupiedCard.className = 'stat-card ' + (cleaningSuites.length ? 'is-cleaning' : (activeCount ? 'is-occupied' : 'is-free'));
+    statOccupiedNote.hidden = cleaningSuites.length === 0;
+    statOccupiedNote.textContent = cleaningSuites.length
+      ? faNum(cleaningSuites.length) + ' سوئیت در حال نظافت'
+      : '';
   }
 
-  // ---------- خروجی CSV ----------
+  // ---------- خروجی CSV (با ایمن‌سازی در برابر تزریق فرمول) ----------
 
   function csvCell(value) {
     var text = String(value == null ? '' : value).replace(/\r?\n/g, ' ');
+    if (/^[=+\-@\t\r]/.test(text)) {
+      text = "'" + text;
+    }
     if (text.indexOf('"') !== -1 || text.indexOf(',') !== -1) {
       text = '"' + text.replace(/"/g, '""') + '"';
     }
@@ -342,15 +317,16 @@
   }
 
   function downloadCsv() {
-    var date = selectedDate();
-    var rows = [['نام مشتری', 'شماره تماس', 'مبلغ (تومان)', 'تاریخ']];
+    var dateAscii = selectedDateAscii();
+    var rows = [['شماره فاکتور', 'نام مشتری', 'شماره تماس', 'مبلغ (تومان)', 'تاریخ']];
 
     currentInvoices.forEach(function (invoice) {
       rows.push([
-        invoice.customerName || '',
-        normPhone(invoice.phone),
-        String(Math.round(Number(invoice.total) || 0)),
-        invoice.date || date
+        invoice.invoice_number || '',
+        invoice.customer_name || '',
+        normPhone(invoice.customer_phone),
+        String(Math.round(Number(invoice.final_amount) || 0)),
+        invoice.payment_date || dateAscii
       ]);
     });
 
@@ -358,12 +334,11 @@
       return row.map(csvCell).join(',');
     }).join('\r\n');
 
-    // BOM برای درست باز شدن فارسی در اکسل
     var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     var url = URL.createObjectURL(blob);
     var link = document.createElement('a');
     link.href = url;
-    link.download = 'khane-moallem-report-' + date.replace(/\//g, '-') + '.csv';
+    link.download = 'khane-moallem-report-' + dateAscii.replace(/\//g, '-') + '.csv';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -375,8 +350,32 @@
   if (KM.attachDatePicker) KM.attachDatePicker(dateInput, dateBtn);
   dateInput.addEventListener('change', render);
 
-  monthlyTab.addEventListener('click', function () {
-    tabMsg.textContent = 'گزارش ماهانه به زودی اضافه می‌شود.';
+  monthlyTab.addEventListener('click', async function () {
+    if (!KM.isAdmin()) {
+      tabMsg.textContent = 'گزارش ماهانه فقط برای مدیر سامانه در دسترس است.';
+      return;
+    }
+    var p = selectedParsedDate();
+    var monthDays = KM.jalaaliMonthLength(p.jy, p.jm);
+    var fromStr = KM.jalaliAsciiString(p.jy, p.jm, 1);
+    var toStr = KM.jalaliAsciiString(p.jy, p.jm, monthDays);
+    var monthName = KM.JALALI_MONTHS[p.jm - 1] || '';
+
+    try {
+      var mReport = await KM.apiFetch(
+        '/api/reports/monthly?from=' + encodeURIComponent(fromStr) + '&to=' + encodeURIComponent(toStr)
+      );
+      if (mReport) {
+        tabMsg.textContent =
+          'خلاصه ' + monthName + ' ' + faDigits(String(p.jy)) + ': ' +
+          'درآمد ' + money(mReport.total_revenue) + ' | ' +
+          'هزینه ' + money(mReport.total_costs) + ' | ' +
+          'سود خالص ' + money(mReport.net_profit) + ' | ' +
+          faNum(mReport.settled_count || 0) + ' تسویه';
+      }
+    } catch (e) {
+      tabMsg.textContent = '';
+    }
   });
 
   printBtn.addEventListener('click', function () {
@@ -391,97 +390,69 @@
     downloadCsv();
   });
 
-  // ---------- پیام شناور ----------
+  // ---------- پاک کردن گزارش یک روز (فقط ADMIN) ----------
 
-  var flashKey = 'khane_moallem_report_flash';
-  var toastTimer = null;
+  deleteDayBtn.addEventListener('click', async function () {
+    if (!KM.isAdmin()) return;
 
-  function showToast(text) {
-    if (!toast) return;
-    toast.textContent = text;
-    toast.classList.add('is-visible');
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      toast.classList.remove('is-visible');
-    }, 3200);
-  }
+    var displayDate = selectedDateDisplay();
+    var gregorianDate = KM.jalaliToGregorianIso(selectedDateAscii());
+    if (!gregorianDate) {
+      showToast('تاریخ انتخاب‌شده نامعتبر است.');
+      return;
+    }
 
-  // ---------- پاک کردن گزارش یک روز ----------
-
-  deleteDayBtn.addEventListener('click', function () {
-    var date = selectedDate();
-    var invoices = paidForDate(date);
-
-    if (!invoices.length) {
+    if (!currentInvoices.length) {
       showToast('برای این تاریخ گزارشی برای پاک کردن وجود ندارد.');
       return;
     }
 
     var ok = window.confirm(
-      'آیا از پاک کردن گزارش تاریخ ' + faDigits(date) +
-      ' مطمئن هستید؟ این عمل قابل بازگشت نیست.'
+      'آیا از پاک کردن گزارش تاریخ ' + faDigits(displayDate) +
+      ' مطمئن هستید؟ این عمل برای فاکتورهای این روز اعمال می‌شود.'
     );
     if (!ok) return;
 
-    var removedTotal = invoices.reduce(function (sum, inv) {
-      return sum + (Number(inv.total) || 0);
-    }, 0);
-
-    // فقط آرشیو تسویه‌شده‌ها حذف می‌شود؛ رزروهای فعال دست نمی‌خورند.
-    var remaining = KM.getPaidInvoices().filter(function (inv) {
-      return inv.date !== date;
-    });
-    if (!KM.savePaidInvoices(remaining)) {
-      showToast('ذخیره تغییرات ممکن نشد. دوباره تلاش کنید.');
-      return;
-    }
-
-    // اگر گزارش امروز پاک شد، همان مبلغ از صندوق امروز کم می‌شود.
-    if (date === KM.todayJalali()) {
-      var left = Math.max(0, KM.getRevenue() - removedTotal);
-      if (KM.setRevenue) KM.setRevenue(left);
-    }
-
-    try { sessionStorage.setItem(flashKey, 'گزارش این روز با موفقیت پاک شد.'); } catch (e) {}
-    window.location.reload();
+    try {
+      await KM.apiFetch('/api/reports/daily/' + encodeURIComponent(gregorianDate), {
+        method: 'DELETE'
+      });
+      showToast('گزارش این روز با موفقیت پاک شد.');
+      await render();
+    } catch (e) {}
   });
 
-  // ---------- پاک کردن کل تاریخچه ----------
+  // ---------- پاک کردن کل تاریخچه (فقط ADMIN) ----------
 
-  clearAllBtn.addEventListener('click', function () {
-    if (!KM.getPaidInvoices().length) {
-      showToast('تاریخچه گزارش‌ها خالی است.');
-      return;
-    }
+  clearAllBtn.addEventListener('click', async function () {
+    if (!KM.isAdmin()) return;
 
     var first = window.confirm(
-      'آیا از پاک کردن کل تاریخچه گزارش‌ها مطمئن هستید؟ همه تسویه‌شده‌ها برای همیشه حذف می‌شوند.'
+      'آیا از پاک کردن کل تاریخچه گزارش‌ها مطمئن هستید؟ همه تسویه‌شده‌ها از گزارش‌ها حذف می‌شوند.'
     );
     if (!first) return;
 
     var second = window.confirm(
-      'تأیید نهایی: کل تاریخچه گزارش‌ها پاک شود؟ این عمل قابل بازگشت نیست.'
+      'تأیید نهایی: کل تاریخچه گزارش‌ها پاک شود؟'
     );
     if (!second) return;
 
-    if (!KM.savePaidInvoices([])) {
-      showToast('ذخیره تغییرات ممکن نشد. دوباره تلاش کنید.');
-      return;
-    }
-
-    try { sessionStorage.setItem(flashKey, 'کل تاریخچه گزارش‌ها پاک شد.'); } catch (e) {}
-    window.location.reload();
+    try {
+      await KM.apiFetch('/api/reports/all', {
+        method: 'DELETE',
+        body: { confirm: true }
+      });
+      showToast('کل تاریخچه گزارش‌ها پاک شد.');
+      await render();
+    } catch (e) {}
   });
 
   if (!dateInput.value) dateInput.value = KM.todayJalali();
-  render();
 
-  // پیام پس از رفرش
-  try {
-    var flash = sessionStorage.getItem(flashKey);
-    if (flash) {
-      sessionStorage.removeItem(flashKey);
-      showToast(flash);
-    }
-  } catch (e) {}
+  (async function init() {
+    var user = await KM.requireSession();
+    if (!user) return;
+    applyRoleState();
+    await render();
+  })();
 })();

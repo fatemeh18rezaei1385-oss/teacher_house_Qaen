@@ -1,6 +1,6 @@
 /*
  * خانه معلم — مدیریت هزینه‌ها
- * هزینه‌ها در آرایه khane_moallem_costs در localStorage ذخیره می‌شوند.
+ * تمام هزینه‌ها از APIهای بک‌اند (/api/costs) خوانده و ذخیره می‌شوند (بدون localStorage).
  * همه مبالغ به تومان هستند.
  */
 (function () {
@@ -9,7 +9,6 @@
   var KM = window.KhaneMoallem;
   var faNum = KM.faNum;
   var faDigits = KM.faDigits;
-  var toEnglishDigits = KM.toEnglishDigits;
 
   var form = document.getElementById('costForm');
   var typeInput = document.getElementById('costType');
@@ -29,24 +28,70 @@
   var editDate = document.getElementById('editDate');
   var editDateBtn = document.getElementById('editDateBtn');
 
+  var costsList = [];
   var editingId = null;
+
+  // نگاشت برچسب‌های فارسی فرم به مقادیر مجاز بک‌اند و برعکس
+  var LABEL_TO_API = {
+    'قبض آب': 'bills',
+    'قبض برق': 'bills',
+    'قبض گاز': 'bills',
+    'قبض تلفن': 'bills',
+    'حقوق پرسنل': 'salary',
+    'تعمیرات': 'repairs',
+    'ضایعات و حمل': 'waste',
+    'بیمه': 'insurance',
+    'لوازم مصرفی': 'consumables',
+    'سایر': 'other'
+  };
+
+  var API_TO_LABEL = {
+    bills: 'قبض آب',
+    salary: 'حقوق پرسنل',
+    repairs: 'تعمیرات',
+    waste: 'ضایعات و حمل',
+    insurance: 'بیمه',
+    consumables: 'لوازم مصرفی',
+    other: 'سایر'
+  };
 
   function money(n) {
     return faNum(Math.round(Number(n) || 0)) + ' تومان';
   }
 
-  function render() {
-    var list = KM.getCosts().slice().sort(function (a, b) {
-      var da = String(a.date || '');
-      var db = String(b.date || '');
-      if (da !== db) return da < db ? 1 : -1;
-      return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+  function mapCostType(label) {
+    return LABEL_TO_API[label] || 'other';
+  }
+
+  function normJalaliDate(str) {
+    return KM.normalizeDateValue(str || '');
+  }
+
+  function findCost(id) {
+    for (var i = 0; i < costsList.length; i++) {
+      if (costsList[i].id === id) return costsList[i];
+    }
+    return null;
+  }
+
+  function computeTodayTotal(list) {
+    var todayAscii = normJalaliDate(KM.todayJalali());
+    var sum = 0;
+    list.forEach(function (item) {
+      if (normJalaliDate(item.cost_date) === todayAscii) {
+        sum += Number(item.amount) || 0;
+      }
     });
+    return sum;
+  }
+
+  function render() {
+    var isAdmin = KM.isAdmin();
 
     body.textContent = '';
-    countEl.textContent = faNum(list.length) + ' مورد';
+    countEl.textContent = faNum(costsList.length) + ' مورد';
 
-    if (!list.length) {
+    if (!costsList.length) {
       var emptyRow = document.createElement('tr');
       emptyRow.className = 'empty-row';
       var emptyCell = document.createElement('td');
@@ -55,15 +100,15 @@
       emptyRow.appendChild(emptyCell);
       body.appendChild(emptyRow);
     } else {
-      list.forEach(function (cost) {
+      costsList.forEach(function (cost) {
         var tr = document.createElement('tr');
 
         var dateCell = document.createElement('td');
         dateCell.className = 'num';
-        dateCell.textContent = cost.date ? faDigits(cost.date) : '—';
+        dateCell.textContent = cost.cost_date ? faDigits(cost.cost_date) : '—';
 
         var typeCell = document.createElement('td');
-        typeCell.textContent = cost.type || '—';
+        typeCell.textContent = cost.cost_type_label || cost.cost_type || '—';
 
         var descCell = document.createElement('td');
         descCell.className = 'desc';
@@ -74,24 +119,28 @@
         amountCell.textContent = money(cost.amount);
 
         var actionCell = document.createElement('td');
-        var actions = document.createElement('div');
-        actions.className = 'row-actions';
+        if (isAdmin) {
+          var actions = document.createElement('div');
+          actions.className = 'row-actions';
 
-        var editBtn = document.createElement('button');
-        editBtn.type = 'button';
-        editBtn.className = 'edit-btn';
-        editBtn.textContent = '✏️ ویرایش';
-        editBtn.addEventListener('click', function () { openEdit(cost.id); });
+          var editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'edit-btn';
+          editBtn.textContent = '✏️ ویرایش';
+          editBtn.addEventListener('click', function () { openEdit(cost.id); });
 
-        var delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'del-btn';
-        delBtn.textContent = 'حذف';
-        delBtn.addEventListener('click', function () { removeCost(cost.id); });
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'del-btn';
+          delBtn.textContent = 'حذف';
+          delBtn.addEventListener('click', function () { removeCost(cost.id); });
 
-        actions.appendChild(editBtn);
-        actions.appendChild(delBtn);
-        actionCell.appendChild(actions);
+          actions.appendChild(editBtn);
+          actions.appendChild(delBtn);
+          actionCell.appendChild(actions);
+        } else {
+          actionCell.textContent = '—';
+        }
 
         tr.appendChild(dateCell);
         tr.appendChild(typeCell);
@@ -102,39 +151,53 @@
       });
     }
 
-    todayTotalEl.textContent = money(KM.totalCostsForDate(KM.todayJalali()));
+    todayTotalEl.textContent = money(computeTodayTotal(costsList));
   }
 
-  function findCost(id) {
-    return KM.getCosts().filter(function (c) { return c.id === id; })[0] || null;
+  async function loadCosts() {
+    try {
+      var res = await KM.apiFetch('/api/costs');
+      costsList = res && Array.isArray(res.items) ? res.items : [];
+    } catch (e) {
+      costsList = [];
+    }
+    render();
   }
 
-  function removeCost(id) {
+  async function removeCost(id) {
+    if (!KM.isAdmin()) {
+      KM.showToast('حذف هزینه فقط برای مدیر مجاز است.', 'error');
+      return;
+    }
     var cost = findCost(id);
     if (!cost) return;
 
-    var ok = window.confirm('هزینه «' + (cost.type || '') + '» به مبلغ ' + money(cost.amount) + ' حذف شود؟');
+    var ok = window.confirm(
+      'هزینه «' + (cost.cost_type_label || cost.cost_type || '') + '» به مبلغ ' + money(cost.amount) + ' حذف شود؟'
+    );
     if (!ok) return;
 
-    var remaining = KM.getCosts().filter(function (c) { return c.id !== id; });
-    if (!KM.saveCosts(remaining)) {
-      KM.showToast('ذخیره تغییرات ممکن نشد. دوباره تلاش کنید.', 'error');
-      return;
-    }
-    render();
-    KM.showToast('هزینه حذف شد.');
+    try {
+      await KM.apiFetch('/api/costs/' + encodeURIComponent(id), { method: 'DELETE' });
+      KM.showToast('هزینه حذف شد.');
+      await loadCosts();
+    } catch (e) {}
   }
 
   // ---------- ویرایش هزینه ----------
 
   function openEdit(id) {
+    if (!KM.isAdmin()) {
+      KM.showToast('ویرایش هزینه فقط برای مدیر مجاز است.', 'error');
+      return;
+    }
     var cost = findCost(id);
     if (!cost) return;
     editingId = id;
 
-    editType.value = cost.type || 'سایر';
+    editType.value = API_TO_LABEL[cost.cost_type] || 'سایر';
     editDesc.value = cost.description || '';
-    editDate.value = cost.date || KM.todayJalali();
+    editDate.value = cost.cost_date ? faDigits(cost.cost_date) : KM.todayJalali();
     KM.fillMoney(editAmount, cost.amount);
 
     editModal.hidden = false;
@@ -146,7 +209,7 @@
     editingId = null;
   }
 
-  editForm.addEventListener('submit', function (e) {
+  editForm.addEventListener('submit', async function (e) {
     e.preventDefault();
     if (!editingId) return;
 
@@ -170,32 +233,21 @@
       return;
     }
 
-    var list = KM.getCosts();
-    var found = false;
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].id === editingId) {
-        list[i].type = editType.value;
-        list[i].description = desc;
-        list[i].amount = Math.round(amount);
-        list[i].date = KM.jalaliString(parsedDate.jy, parsedDate.jm, parsedDate.jd);
-        list[i].updatedAt = Date.now();
-        found = true;
-        break;
-      }
-    }
-    if (!found) {
+    var label = editType.value;
+    try {
+      await KM.apiFetch('/api/costs/' + encodeURIComponent(editingId), {
+        method: 'PUT',
+        body: {
+          cost_type: mapCostType(label),
+          amount: Math.round(amount),
+          description: desc,
+          cost_date: KM.jalaliAsciiString(parsedDate.jy, parsedDate.jm, parsedDate.jd)
+        }
+      });
       closeEdit();
-      return;
-    }
-    if (!KM.saveCosts(list)) {
-      KM.showToast('ذخیره تغییرات ممکن نشد. دوباره تلاش کنید.', 'error');
-      return;
-    }
-
-    var name = editType.value;
-    closeEdit();
-    render();
-    KM.showToast('هزینه «' + name + '» با موفقیت ویرایش شد.');
+      await loadCosts();
+      KM.showToast('هزینه «' + label + '» با موفقیت ویرایش شد.');
+    } catch (err) {}
   });
 
   document.getElementById('closeEditModal').addEventListener('click', closeEdit);
@@ -212,7 +264,7 @@
 
   // ---------- ثبت هزینه جدید ----------
 
-  form.addEventListener('submit', function (e) {
+  form.addEventListener('submit', async function (e) {
     e.preventDefault();
 
     var amount = KM.moneyValue(amountInput);
@@ -235,27 +287,35 @@
       return;
     }
 
-    var cost = {
-      id: KM.makeId(),
-      type: typeInput.value,
-      description: desc,
-      amount: Math.round(amount),
-      date: KM.jalaliString(parsedDate.jy, parsedDate.jm, parsedDate.jd),
-      createdAt: Date.now()
-    };
-
-    if (!KM.addCost(cost)) {
-      KM.showToast('ذخیره هزینه ممکن نشد. دوباره تلاش کنید.', 'error');
-      return;
+    var apiType = mapCostType(typeInput.value);
+    var fullDesc = desc;
+    if (apiType === 'bills' && fullDesc.indexOf(typeInput.value) === -1) {
+      fullDesc = typeInput.value + ' — ' + desc;
     }
 
-    form.reset();
-    dateInput.value = KM.todayJalali();
-    typeInput.value = 'سایر';
-    render();
-    KM.showToast('هزینه با موفقیت ثبت شد.');
+    try {
+      await KM.apiFetch('/api/costs', {
+        method: 'POST',
+        body: {
+          cost_type: apiType,
+          amount: Math.round(amount),
+          description: fullDesc,
+          cost_date: KM.jalaliAsciiString(parsedDate.jy, parsedDate.jm, parsedDate.jd)
+        }
+      });
+      form.reset();
+      dateInput.value = KM.todayJalali();
+      typeInput.value = 'سایر';
+      await loadCosts();
+      KM.showToast('هزینه با موفقیت ثبت شد.');
+    } catch (err) {}
   });
 
   dateInput.value = KM.todayJalali();
-  render();
+
+  (async function init() {
+    var user = await KM.requireSession();
+    if (!user) return;
+    await loadCosts();
+  })();
 })();

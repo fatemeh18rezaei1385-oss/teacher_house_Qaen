@@ -1,7 +1,6 @@
 /*
  * خانه معلم — پذیرایی و نوشیدنی
- * منو در localStorage (khane_moallem_drinks_menu) و سفارش‌ها در
- * khane_moallem_catering_orders ذخیره می‌شوند. قیمت‌ها به تومان هستند.
+ * تمام داده‌ها از APIهای /api/catering-items، /api/catering-orders و /api/reservations دریافت و ذخیره می‌شوند.
  */
 (function () {
   'use strict';
@@ -12,6 +11,7 @@
 
   var grid = document.getElementById('drinkGrid');
   var ordersBody = document.getElementById('ordersBody');
+  var addDrinkBtn = document.getElementById('addDrinkBtn');
 
   var menuModal = document.getElementById('menuModal');
   var menuTitle = document.getElementById('menuTitle');
@@ -21,6 +21,7 @@
   var menuMsg = document.getElementById('menuMsg');
 
   var orderModal = document.getElementById('orderModal');
+  var orderForm = document.getElementById('orderForm');
   var orderItemName = document.getElementById('orderItemName');
   var orderItemPrice = document.getElementById('orderItemPrice');
   var customerName = document.getElementById('customerName');
@@ -35,24 +36,22 @@
   var totalValue = document.getElementById('totalValue');
   var orderMsg = document.getElementById('orderMsg');
 
+  var menu = [];
+  var orders = [];
+  var activeReservations = [];
   var editingItemId = null;
   var currentItem = null;
 
-  // ---------- ابزار ----------
-
   function money(n) {
-    return faNum(n) + ' تومان';
+    return faNum(Math.round(Number(n) || 0)) + ' تومان';
   }
 
   function setMsg(el, text) {
     el.textContent = text || '';
   }
 
-  function readPrice(value) {
-    var raw = toEnglishDigits(value).replace(/[٬,\s]/g, '').trim();
-    if (!raw) return NaN;
-    var n = Number(raw);
-    return isFinite(n) && n > 0 ? Math.round(n) : NaN;
+  function normalizePhone(val) {
+    return toEnglishDigits(val || '').replace(/\D/g, '');
   }
 
   function readPercent() {
@@ -70,22 +69,66 @@
     return isFinite(n) ? Math.floor(n) : 0;
   }
 
-  function escapeHtml(str) {
-    return String(str).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
+  function findItem(id) {
+    for (var i = 0; i < menu.length; i++) {
+      if (String(menu[i].id) === String(id)) return menu[i];
+    }
+    return null;
   }
 
-  // ---------- منو ----------
+  function findActiveReservationForGuest(name, phoneDigits) {
+    var n = String(name || '').trim().toLowerCase();
+    for (var i = 0; i < activeReservations.length; i++) {
+      var r = activeReservations[i];
+      if (r.status === 'active' && phoneDigits && normalizePhone(r.guest_phone) === phoneDigits) {
+        return r;
+      }
+    }
+    for (var j = 0; j < activeReservations.length; j++) {
+      var r2 = activeReservations[j];
+      if (r2.status === 'active' && n && String(r2.guest_name || '').trim().toLowerCase() === n) {
+        return r2;
+      }
+    }
+    return null;
+  }
+
+  function sameJalali(a, b) {
+    var pa = KM.parseJalali(a);
+    var pb = KM.parseJalali(b);
+    if (!pa || !pb) return String(a || '') === String(b || '');
+    return pa.jy === pb.jy && pa.jm === pb.jm && pa.jd === pb.jd;
+  }
+
+  async function loadData() {
+    try {
+      var results = await Promise.all([
+        KM.apiFetch('/api/catering-items'),
+        KM.apiFetch('/api/catering-orders'),
+        KM.apiFetch('/api/reservations?status=active')
+      ]);
+      menu = Array.isArray(results[0]) ? results[0] : [];
+      orders = Array.isArray(results[1]) ? results[1] : [];
+      activeReservations = Array.isArray(results[2]) ? results[2] : [];
+      renderMenu();
+      renderOrders();
+    } catch (err) {
+      grid.textContent = '';
+      var empty = document.createElement('div');
+      empty.className = 'empty-card';
+      empty.textContent = (err && err.message) || 'دریافت منوی پذیرایی ناموفق بود.';
+      grid.appendChild(empty);
+    }
+  }
 
   function renderMenu() {
     grid.textContent = '';
-    var menu = KM.getDrinkMenu();
+    var admin = KM.isAdmin();
 
     if (!menu.length) {
       var empty = document.createElement('div');
       empty.className = 'empty-card';
-      empty.textContent = 'منو خالی است. با دکمه بالا آیتم جدید اضافه کن.';
+      empty.textContent = 'منو خالی است.';
       grid.appendChild(empty);
       return;
     }
@@ -99,33 +142,34 @@
 
       var title = document.createElement('h2');
       title.textContent = item.name;
-
-      var tools = document.createElement('div');
-      tools.className = 'drink-tools';
-
-      var edit = document.createElement('button');
-      edit.type = 'button';
-      edit.className = 'icon-btn edit';
-      edit.textContent = '✏️';
-      edit.title = 'ویرایش';
-      edit.setAttribute('aria-label', 'ویرایش ' + item.name);
-      edit.dataset.id = item.id;
-      edit.dataset.action = 'edit';
-
-      var del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'icon-btn del';
-      del.textContent = '🗑️';
-      del.title = 'حذف';
-      del.setAttribute('aria-label', 'حذف ' + item.name);
-      del.dataset.id = item.id;
-      del.dataset.action = 'delete';
-
-      tools.appendChild(edit);
-      tools.appendChild(del);
-
       head.appendChild(title);
-      head.appendChild(tools);
+
+      if (admin) {
+        var tools = document.createElement('div');
+        tools.className = 'drink-tools';
+
+        var edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'icon-btn edit';
+        edit.textContent = '✏️';
+        edit.title = 'ویرایش';
+        edit.setAttribute('aria-label', 'ویرایش ' + item.name);
+        edit.dataset.id = item.id;
+        edit.dataset.action = 'edit';
+
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'icon-btn del';
+        del.textContent = '🗑️';
+        del.title = 'حذف';
+        del.setAttribute('aria-label', 'حذف ' + item.name);
+        del.dataset.id = item.id;
+        del.dataset.action = 'delete';
+
+        tools.appendChild(edit);
+        tools.appendChild(del);
+        head.appendChild(tools);
+      }
 
       var price = document.createElement('div');
       price.className = 'drink-price';
@@ -144,8 +188,6 @@
       grid.appendChild(card);
     });
   }
-
-  // ---------- مودال منو ----------
 
   function openMenuModal(item) {
     editingItemId = item ? item.id : null;
@@ -166,39 +208,35 @@
     menuModal.hidden = true;
   }
 
-  menuForm.addEventListener('submit', function (e) {
+  menuForm.addEventListener('submit', async function (e) {
     e.preventDefault();
 
     var name = itemName.value.trim();
     var price = KM.moneyValue(itemPrice);
 
-    if (!name) return setMsg(menuMsg, 'نام آیتم را وارد کنید.');
-    if (isNaN(price)) return setMsg(menuMsg, 'قیمت باید عددی بزرگ‌تر از صفر باشد.');
+    if (!name || name.length < 2) return setMsg(menuMsg, 'نام آیتم را وارد کنید.');
+    if (!price || price <= 0) return setMsg(menuMsg, 'قیمت باید عددی بزرگ‌تر از صفر باشد.');
 
-    var menu = KM.getDrinkMenu();
-
-    if (editingItemId) {
-      var found = false;
-      for (var i = 0; i < menu.length; i++) {
-        if (menu[i].id === editingItemId) {
-          menu[i].name = name;
-          menu[i].price = price;
-          found = true;
-          break;
-        }
+    try {
+      if (editingItemId) {
+        await KM.apiFetch('/api/catering-items/' + encodeURIComponent(editingItemId), {
+          method: 'PUT',
+          body: { name: name, price: price }
+        });
+        KM.showToast('آیتم با موفقیت ویرایش شد.');
+      } else {
+        await KM.apiFetch('/api/catering-items', {
+          method: 'POST',
+          body: { name: name, price: price }
+        });
+        KM.showToast('آیتم جدید اضافه شد.');
       }
-      if (!found) return setMsg(menuMsg, 'این آیتم پیدا نشد. صفحه را دوباره باز کن.');
-    } else {
-      menu.push({ id: KM.makeId(), name: name, price: price });
+      closeMenuModal();
+      await loadData();
+    } catch (err) {
+      setMsg(menuMsg, (err && err.message) || 'ذخیره آیتم ناموفق بود.');
     }
-
-    if (!KM.saveDrinkMenu(menu)) return setMsg(menuMsg, 'ذخیره منو ممکن نشد. فضای مرورگر را بررسی کنید.');
-
-    closeMenuModal();
-    renderMenu();
   });
-
-  // ---------- مودال سفارش ----------
 
   function recalc() {
     var percent = readPercent();
@@ -215,13 +253,14 @@
     culturalValue.textContent = isCultural.checked ? '−' + money(calc.culturalDiscount) : money(0);
     manualValue.textContent = '−' + money(calc.manualDiscount);
     totalValue.textContent = money(calc.total);
-
-    return { calc: calc, percentOk: percent.ok, qty: qty };
   }
 
   function openOrderModal(item) {
     currentItem = item;
-    orderFormReset();
+    orderForm.reset();
+    isCultural.checked = false;
+    manualDiscount.value = '0';
+    quantity.value = '1';
     orderItemName.textContent = item.name;
     orderItemPrice.textContent = money(item.price);
     setMsg(orderMsg, '');
@@ -230,74 +269,59 @@
     customerName.focus();
   }
 
-  function orderFormReset() {
-    document.getElementById('orderForm').reset();
-    isCultural.checked = false;
-    manualDiscount.value = '0';
-    quantity.value = '1';
-  }
-
   function closeOrderModal() {
     orderModal.hidden = true;
     currentItem = null;
   }
 
-  document.getElementById('orderForm').addEventListener('submit', function (e) {
+  orderForm.addEventListener('submit', async function (e) {
     e.preventDefault();
     if (!currentItem) return;
 
     var name = customerName.value.trim();
-    var phoneValue = toEnglishDigits(phone.value).replace(/[\s-]/g, '');
+    var phoneDigits = normalizePhone(phone.value);
     var qty = readQuantity();
     var percent = readPercent();
 
     if (!name) return setMsg(orderMsg, 'نام مشتری را وارد کنید.');
-    if (!phoneValue) return setMsg(orderMsg, 'شماره تماس را وارد کنید.');
-    if (!/^0?\d{10}$/.test(phoneValue)) return setMsg(orderMsg, 'شماره تماس معتبر نیست. نمونه: ۰۹۱۲۳۴۵۶۷۸۹');
+    if (!/^0?\d{10}$/.test(phoneDigits)) return setMsg(orderMsg, 'شماره تماس معتبر نیست. نمونه: ۰۹۱۲۳۴۵۶۷۸۹');
     if (qty < 1) return setMsg(orderMsg, 'تعداد باید حداقل ۱ باشد.');
     if (!percent.ok) return setMsg(orderMsg, 'درصد تخفیف بین ۰ تا ۱۰۰ باشد.');
 
-    var calc = KM.computeCateringPrice(currentItem.price, qty, isCultural.checked, percent.percent);
+    var reservation = findActiveReservationForGuest(name, phoneDigits);
+    if (!reservation) {
+      var noResMsg = 'رزرو فعالی برای این نام یا شماره تماس یافت نشد. ابتدا رزرو سوئیت ثبت کنید.';
+      setMsg(orderMsg, noResMsg);
+      return KM.showToast(noResMsg, 'error');
+    }
 
-    var order = {
-      id: KM.makeId(),
-      itemId: currentItem.id,
-      itemName: currentItem.name,
-      customerName: name,
-      phone: phoneValue,
-      quantity: calc.quantity,
-      unitPrice: calc.unitPrice,
-      basePrice: calc.base,
-      isCultural: isCultural.checked,
-      culturalDiscount: calc.culturalDiscount,
-      manualDiscountPercent: calc.percent,
-      manualDiscountAmount: calc.manualDiscount,
-      totalPrice: calc.total,
-      createdAt: new Date().toISOString()
-    };
-
-    var list = KM.getCateringOrders();
-    list.push(order);
-    if (!KM.saveCateringOrders(list)) return setMsg(orderMsg, 'ذخیره سفارش ممکن نشد. فضای مرورگر را بررسی کنید.');
-
-    closeOrderModal();
-    renderOrders();
+    try {
+      await KM.apiFetch('/api/catering-orders', {
+        method: 'POST',
+        body: {
+          reservation_id: reservation.id,
+          item_id: currentItem.id,
+          quantity: qty,
+          manual_discount_percent: percent.percent
+        }
+      });
+      closeOrderModal();
+      KM.showToast('سفارش نوشیدنی ثبت شد.');
+      await loadData();
+    } catch (err) {
+      setMsg(orderMsg, (err && err.message) || 'ثبت سفارش ناموفق بود.');
+    }
   });
-
-  // ---------- سفارش‌های امروز ----------
-
-  function todayOrders() {
-    var today = KM.todayJalali();
-    return KM.getCateringOrders().filter(function (order) {
-      return KM.jalaliDateOfISO(order.createdAt) === today;
-    });
-  }
 
   function renderOrders() {
     ordersBody.textContent = '';
-    var orders = todayOrders();
+    var today = KM.todayJalali();
+    var todayOrders = orders.filter(function (order) {
+      if (order.order_date_jalali) return sameJalali(order.order_date_jalali, today);
+      return KM.jalaliDateOfISO(order.created_at) === today;
+    });
 
-    if (!orders.length) {
+    if (!todayOrders.length) {
       var tr = document.createElement('tr');
       tr.className = 'empty-row';
       var td = document.createElement('td');
@@ -308,24 +332,24 @@
       return;
     }
 
-    orders.forEach(function (order) {
+    todayOrders.forEach(function (order) {
       var tr = document.createElement('tr');
 
       var name = document.createElement('td');
-      name.textContent = order.customerName || '—';
+      name.textContent = order.customer_name || '—';
 
       var item = document.createElement('td');
-      item.textContent = order.itemName || '—';
+      item.textContent = order.item_name || '—';
 
       var qty = document.createElement('td');
       qty.textContent = faNum(order.quantity);
 
       var total = document.createElement('td');
       total.className = 'total-cell';
-      total.textContent = money(order.totalPrice);
+      total.textContent = money(order.final_amount);
 
       var created = document.createElement('td');
-      created.textContent = KM.formatJalaliFromISO(order.createdAt);
+      created.textContent = KM.formatJalaliFromISO(order.created_at);
 
       var action = document.createElement('td');
       var del = document.createElement('button');
@@ -333,6 +357,7 @@
       del.className = 'del-btn';
       del.textContent = 'حذف';
       del.dataset.orderId = order.id;
+      del.disabled = Boolean(order.is_settled);
       action.appendChild(del);
 
       tr.appendChild(name);
@@ -345,15 +370,10 @@
     });
   }
 
-  // ---------- رویدادها ----------
-
-  var cardToItem = function (id) { return KM.getDrink(id); };
-
-  grid.addEventListener('click', function (e) {
+  grid.addEventListener('click', async function (e) {
     var btn = e.target.closest('button[data-action]');
     if (!btn) return;
-
-    var item = cardToItem(btn.dataset.id);
+    var item = findItem(btn.dataset.id);
     if (!item) return;
 
     if (btn.dataset.action === 'edit') {
@@ -361,24 +381,32 @@
     } else if (btn.dataset.action === 'order') {
       openOrderModal(item);
     } else if (btn.dataset.action === 'delete') {
-      if (!window.confirm('آیا از حذف «' + item.name + '» از منو مطمئن هستی؟')) return;
-      var menu = KM.getDrinkMenu().filter(function (d) { return d.id !== btn.dataset.id; });
-      KM.saveDrinkMenu(menu);
-      renderMenu();
+      if (!window.confirm('آیا از حذف «' + item.name + '» از منو مطمئن هستید؟')) return;
+      try {
+        await KM.apiFetch('/api/catering-items/' + encodeURIComponent(item.id), {
+          method: 'DELETE'
+        });
+        KM.showToast('آیتم از منو حذف شد.');
+        await loadData();
+      } catch (err) {}
     }
   });
 
-  ordersBody.addEventListener('click', function (e) {
+  ordersBody.addEventListener('click', async function (e) {
     var btn = e.target.closest('.del-btn');
     if (!btn) return;
     if (!window.confirm('این سفارش حذف شود؟')) return;
 
-    var list = KM.getCateringOrders().filter(function (o) { return o.id !== btn.dataset.orderId; });
-    KM.saveCateringOrders(list);
-    renderOrders();
+    try {
+      await KM.apiFetch('/api/catering-orders/' + encodeURIComponent(btn.dataset.orderId), {
+        method: 'DELETE'
+      });
+      KM.showToast('سفارش نوشیدنی حذف شد.');
+      await loadData();
+    } catch (err) {}
   });
 
-  document.getElementById('addDrinkBtn').addEventListener('click', function () { openMenuModal(null); });
+  addDrinkBtn.addEventListener('click', function () { openMenuModal(null); });
   document.getElementById('closeMenuModal').addEventListener('click', closeMenuModal);
   document.getElementById('cancelMenu').addEventListener('click', closeMenuModal);
   document.getElementById('closeOrderModal').addEventListener('click', closeOrderModal);
@@ -390,7 +418,6 @@
   orderModal.addEventListener('click', function (e) {
     if (e.target === orderModal) closeOrderModal();
   });
-
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (!menuModal.hidden) closeMenuModal();
@@ -401,6 +428,13 @@
   manualDiscount.addEventListener('input', function () { setMsg(orderMsg, ''); recalc(); });
   isCultural.addEventListener('change', function () { setMsg(orderMsg, ''); recalc(); });
 
-  renderMenu();
-  renderOrders();
+  async function init() {
+    var user = await KM.requireSession();
+    if (!user) return;
+    if (addDrinkBtn) addDrinkBtn.hidden = !KM.isAdmin();
+    await KM.loadServerSettings();
+    await loadData();
+  }
+
+  init();
 })();

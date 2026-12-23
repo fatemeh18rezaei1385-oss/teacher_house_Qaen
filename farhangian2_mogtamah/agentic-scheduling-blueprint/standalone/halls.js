@@ -1,6 +1,6 @@
 /*
  * خانه معلم — رزرو مراسم
- * همه مبلغ‌ها به تومان محاسبه و ذخیره می‌شوند.
+ * تمام داده‌ها از APIهای /api/ceremonies و /api/foods دریافت و ذخیره می‌شوند.
  */
 (function () {
   'use strict';
@@ -30,8 +30,6 @@
   var foodMsg = document.getElementById('foodMsg');
   var foodValue = document.getElementById('foodValue');
 
-  var selectedFoods = [];
-
   var hourlyValue = document.getElementById('hourlyValue');
   var cateringValue = document.getElementById('cateringValue');
   var subtotalValue = document.getElementById('subtotalValue');
@@ -49,12 +47,13 @@
   var modalTitle = document.getElementById('eventTitle');
   var submitBtn = form.querySelector('button[type="submit"]');
 
+  var events = [];
+  var foods = [];
+  var selectedFoods = [];
   var editingId = null;
 
-  // ---------- ابزار ----------
-
   function toman(n) {
-    return faNum(n) + ' تومان';
+    return faNum(Math.round(Number(n) || 0)) + ' تومان';
   }
 
   function setMsg(text) {
@@ -65,7 +64,6 @@
     return Number(n) < 10 ? '0' + Number(n) : String(Number(n));
   }
 
-  // ساعت شروع را می‌خواند: «۱۸»، «18»، «۱۸:۳۰» یا «18:30»
   function parseStart(value) {
     var s = toEnglishDigits(value).trim().replace(/[.٫،]/g, ':');
     if (!s) return null;
@@ -77,7 +75,6 @@
     return { minutes: h * 60 + min, text: pad2(h) + ':' + pad2(min) };
   }
 
-  // ساعت پایان = ساعت شروع + مدت زمان (اگر از نصفه شب گذشت، برمی‌گردد)
   function computeEnd(startMinutes, hours) {
     var mins = Math.round(Number(hours) * 60);
     if (!isFinite(mins) || mins <= 0) return null;
@@ -112,8 +109,50 @@
     return { ok: true, percent: n };
   }
 
-  function foodLineTotal(item) {
-    return toman(Math.round(Number(item.price) * Number(item.quantity)));
+  function findFoodById(id) {
+    for (var i = 0; i < foods.length; i++) {
+      if (String(foods[i].id) === String(id)) return foods[i];
+    }
+    return null;
+  }
+
+  function findEventById(id) {
+    for (var i = 0; i < events.length; i++) {
+      if (String(events[i].id) === String(id)) return events[i];
+    }
+    return null;
+  }
+
+  function populateFoodSelect() {
+    foodSelect.textContent = '';
+    foods.forEach(function (food) {
+      var option = document.createElement('option');
+      option.value = food.id;
+      option.textContent = food.name + ' — ' + toman(food.price);
+      foodSelect.appendChild(option);
+    });
+  }
+
+  async function loadData() {
+    try {
+      var results = await Promise.all([
+        KM.apiFetch('/api/ceremonies'),
+        KM.apiFetch('/api/foods')
+      ]);
+      events = Array.isArray(results[0]) ? results[0] : [];
+      foods = Array.isArray(results[1]) ? results[1] : [];
+      populateFoodSelect();
+      renderEvents();
+    } catch (err) {
+      eventsBody.textContent = '';
+      var tr = document.createElement('tr');
+      tr.className = 'empty-row';
+      var td = document.createElement('td');
+      td.colSpan = 8;
+      td.textContent = (err && err.message) || 'دریافت لیست مراسم‌ها ناموفق بود.';
+      tr.appendChild(td);
+      eventsBody.appendChild(tr);
+    }
   }
 
   function renderFoodList() {
@@ -135,7 +174,7 @@
 
       var total = document.createElement('span');
       total.className = 'food-total';
-      total.textContent = foodLineTotal(item);
+      total.textContent = toman(Math.round(Number(item.price) * Number(item.quantity)));
 
       var del = document.createElement('button');
       del.type = 'button';
@@ -159,22 +198,13 @@
     foodSection.hidden = !foodInput.checked;
   }
 
-  function escapeHtml(str) {
-    return String(str).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-
-  // ---------- محاسبه زنده ----------
-
   function recalc() {
     var type = KM.getHallEventType(typeSelect.value);
     var hours = readNumber(hoursInput.value);
     var guests = readNumber(guestsInput.value);
     var percent = readPercent();
     var start = parseStart(startInput.value);
-    var rawHours = readNumber(hoursInput.value);
-    var end = start && isFinite(rawHours) ? computeEnd(start.minutes, rawHours) : null;
+    var end = start && isFinite(hours) ? computeEnd(start.minutes, hours) : null;
 
     endTimeText.textContent = end ? KM.faDigits(end.text) : '—';
     durationText.textContent = end ? 'مدت: ' + durationLabel(end.minutes) : 'مدت: —';
@@ -206,26 +236,18 @@
     totalValue.textContent = toman(calc.total);
 
     var err = '';
-    var hoursRaw = readNumber(hoursInput.value);
-    var guestsRaw = readNumber(guestsInput.value);
-    if (!isFinite(hoursRaw) || hoursRaw <= 0) err = 'مدت زمان باید بزرگ‌تر از صفر باشد.';
-    else if (!isFinite(guestsRaw) || guestsRaw < 1) err = 'تعداد مهمانان باید حداقل ۱ نفر باشد.';
+    if (!isFinite(hours) || hours <= 0) err = 'مدت زمان باید بزرگ‌تر از صفر باشد.';
+    else if (!isFinite(guests) || guests < 1) err = 'تعداد مهمانان باید حداقل ۱ نفر باشد.';
     else if (!percent.ok) err = 'درصد تخفیف بین ۰ تا ۱۰۰ باشد.';
     setMsg(err);
     submitBtn.disabled = !!err;
-
-    return { calc: calc, percentOk: percent.ok, error: err };
   }
-
-  // ---------- لیست مراسم ----------
 
   function renderEvents() {
     eventsBody.textContent = '';
-    var events = KM.getHallEvents().slice().sort(function (a, b) {
-      return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
-    });
+    var visible = events.filter(function (ev) { return ev.status !== 'cancelled'; });
 
-    if (!events.length) {
+    if (!visible.length) {
       var tr = document.createElement('tr');
       tr.className = 'empty-row';
       var td = document.createElement('td');
@@ -236,15 +258,17 @@
       return;
     }
 
-    events.forEach(function (ev) {
+    var admin = KM.isAdmin();
+
+    visible.forEach(function (ev) {
       var tr = document.createElement('tr');
 
       var name = document.createElement('td');
-      name.textContent = ev.customerName || '—';
+      name.textContent = ev.customer_name || '—';
 
       var type = document.createElement('td');
-      type.textContent = ev.eventType || '—';
-      if (ev.hasFood) {
+      type.textContent = ev.event_label || ev.ceremony_type || '—';
+      if (ev.has_food) {
         var tag = document.createElement('span');
         tag.className = 'tag-food';
         tag.textContent = 'با غذا';
@@ -253,20 +277,20 @@
       }
 
       var date = document.createElement('td');
-      date.textContent = KM.formatJalali(ev.date);
+      date.textContent = KM.formatJalali(ev.event_date_jalali);
 
       var time = document.createElement('td');
-      time.textContent = (ev.startTime || '—') + ' تا ' + (ev.endTime || '—');
+      time.textContent = KM.formatTimeFromISO(ev.start_datetime) + ' تا ' + KM.formatTimeFromISO(ev.end_datetime);
 
       var hoursCell = document.createElement('td');
-      hoursCell.textContent = faNum(ev.hours) + ' ساعت';
+      hoursCell.textContent = faNum(ev.duration_hours) + ' ساعت';
 
       var guests = document.createElement('td');
-      guests.textContent = faNum(ev.guestsCount) + ' نفر';
+      guests.textContent = faNum(ev.guests_count) + ' نفر';
 
       var total = document.createElement('td');
       total.className = 'total-cell';
-      total.textContent = toman(ev.totalPrice);
+      total.textContent = toman(ev.final_amount);
 
       var action = document.createElement('td');
       action.className = 'actions-cell';
@@ -276,15 +300,18 @@
       edit.className = 'edit-btn';
       edit.textContent = '✏️ ویرایش';
       edit.dataset.eventId = ev.id;
-
-      var del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'del-btn';
-      del.textContent = 'حذف مراسم';
-      del.dataset.eventId = ev.id;
-
+      edit.disabled = Boolean(ev.is_settled);
       action.appendChild(edit);
-      action.appendChild(del);
+
+      if (admin) {
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'del-btn';
+        del.textContent = 'حذف مراسم';
+        del.dataset.eventId = ev.id;
+        del.disabled = Boolean(ev.is_settled);
+        action.appendChild(del);
+      }
 
       tr.appendChild(name);
       tr.appendChild(type);
@@ -298,8 +325,6 @@
     });
   }
 
-  // ---------- مودال ----------
-
   function openModal(event) {
     form.reset();
     editingId = event ? event.id : null;
@@ -308,17 +333,17 @@
     setMsg('');
 
     if (event) {
-      var type = KM.getHallEventTypes().filter(function (t) { return t.label === event.eventType; })[0];
-      if (type) typeSelect.value = type.key;
-      nameInput.value = event.customerName || '';
-      phoneInput.value = event.phone || '';
-      foodInput.checked = !!event.hasFood;
-      culturalInput.checked = !!event.isCultural;
-      manualInput.value = event.manualDiscountPercent || 0;
-      dateInput.value = event.date || KM.todayJalali();
-      startInput.value = event.startTime || KM.faDigits('18:00');
-      hoursInput.value = event.hours != null ? event.hours : 1;
-      guestsInput.value = event.guestsCount != null ? event.guestsCount : 1;
+      var mapped = KM.getHallEventType(event.ceremony_type || event.event_type);
+      if (mapped) typeSelect.value = mapped.key;
+      nameInput.value = event.customer_name || '';
+      phoneInput.value = event.customer_phone || '';
+      foodInput.checked = !!event.has_food;
+      culturalInput.checked = !!event.is_cultural;
+      manualInput.value = event.manual_discount_percent || 0;
+      dateInput.value = event.event_date_jalali ? KM.faDigits(event.event_date_jalali) : KM.todayJalali();
+      startInput.value = KM.formatTimeFromISO(event.start_datetime);
+      hoursInput.value = event.duration_hours != null ? event.duration_hours : 1;
+      guestsInput.value = event.guests_count != null ? event.guests_count : 1;
     } else {
       foodInput.checked = false;
       culturalInput.checked = false;
@@ -333,9 +358,14 @@
     if (event && Array.isArray(event.foods)) {
       event.foods.forEach(function (item) {
         var q = Number(item.quantity);
-        var p = Number(item.price);
+        var p = Number(item.unit_price != null ? item.unit_price : item.price);
         if (isFinite(q) && q > 0 && isFinite(p)) {
-          selectedFoods.push({ name: item.name, price: p, quantity: q });
+          selectedFoods.push({
+            food_id: item.food_id || '',
+            name: item.name,
+            price: p,
+            quantity: q
+          });
         }
       });
     }
@@ -351,7 +381,7 @@
 
   function closeModal() {
     modal.hidden = true;
-    KM.closeDatePicker();
+    if (KM.closeDatePicker) KM.closeDatePicker();
   }
 
   KM.getHallEventTypes().forEach(function (type) {
@@ -361,33 +391,18 @@
     typeSelect.appendChild(option);
   });
 
-  KM.getFoods().forEach(function (food) {
-    var option = document.createElement('option');
-    option.value = food.id;
-    option.textContent = food.name + ' — ' + toman(food.price);
-    foodSelect.appendChild(option);
-  });
-
   addFoodBtn.addEventListener('click', function () {
-    var food = KM.getFood(foodSelect.value);
+    var food = findFoodById(foodSelect.value);
     var qty = Math.floor(readNumber(foodQuantity.value));
 
-    if (!food) return setFoodMsg('یک غذا از منو انتخاب کن.');
+    if (!food) return setFoodMsg('یک غذا از منو انتخاب کنید.');
     if (!isFinite(qty) || qty < 1) {
       setFoodMsg('تعداد پرس باید حداقل ۱ باشد.');
       return KM.showToast('تعداد پرس باید حداقل ۱ باشد.', 'error');
     }
 
-    var existing = null;
-    for (var i = 0; i < selectedFoods.length; i++) {
-      if (selectedFoods[i].name === food.name) { existing = selectedFoods[i]; break; }
-    }
-    if (existing) {
-      existing.quantity += qty;
-    } else {
-      selectedFoods.push({ name: food.name, price: food.price, quantity: qty });
-    }
-
+    // سرور فعلاً یک نوع غذا به ازای هر مراسم دریافت می‌کند
+    selectedFoods = [{ food_id: food.id, name: food.name, price: Number(food.price), quantity: qty }];
     foodQuantity.value = '1';
     setFoodMsg('');
     renderFoodList();
@@ -414,9 +429,8 @@
     if (e.key === 'Escape' && !modal.hidden) closeModal();
   });
 
-  KM.attachDatePicker(dateInput, document.getElementById('eventDateBtn'));
+  if (KM.attachDatePicker) KM.attachDatePicker(dateInput, document.getElementById('eventDateBtn'));
   dateInput.addEventListener('change', function () { setMsg(''); recalc(); });
-
   startInput.addEventListener('change', function () {
     var start = parseStart(startInput.value);
     if (start) startInput.value = KM.faDigits(start.text);
@@ -436,112 +450,102 @@
   });
   culturalInput.addEventListener('change', function () { setMsg(''); recalc(); });
 
-  // ---------- ثبت ----------
-
-  form.addEventListener('submit', function (e) {
+  form.addEventListener('submit', async function (e) {
     e.preventDefault();
 
     var name = nameInput.value.trim();
-    var phone = toEnglishDigits(phoneInput.value).replace(/[\s-]/g, '');
-    var date = KM.parseJalali(dateInput.value);
+    var phoneDigits = toEnglishDigits(phoneInput.value).replace(/[\s-]/g, '');
+    var dateParsed = KM.parseJalali(dateInput.value);
     var start = parseStart(startInput.value);
     var hours = readNumber(hoursInput.value);
-    var end = start && isFinite(hours) ? computeEnd(start.minutes, hours) : null;
-    var guests = readNumber(guestsInput.value);
+    var guests = Math.floor(readNumber(guestsInput.value));
     var percent = readPercent();
     var type = KM.getHallEventType(typeSelect.value);
 
-    if (!name) return setMsg('نام مشتری را وارد کنید.');
-    if (!phone) return setMsg('شماره تماس را وارد کنید.');
-    if (!/^0?\d{10}$/.test(phone)) return setMsg('شماره تماس معتبر نیست. نمونه: ۰۹۱۲۳۴۵۶۷۸۹');
+    if (!name || name.length < 2) return setMsg('نام مشتری را وارد کنید.');
+    if (!/^0?\d{10}$/.test(phoneDigits)) return setMsg('شماره تماس معتبر نیست. نمونه: ۰۹۱۲۳۴۵۶۷۸۹');
     if (!type) return setMsg('نوع مراسم را انتخاب کنید.');
-    if (!date) return setMsg('تاریخ مراسم معتبر نیست. نمونه: ۱۴۰۵/۰۹/۲۰');
+    if (!dateParsed) return setMsg('تاریخ مراسم معتبر نیست. نمونه: ۱۴۰۵/۰۹/۲۰');
     if (!start) return setMsg('ساعت شروع معتبر نیست. نمونه: ۱۸ یا ۱۸:۰۰');
-    if (!isFinite(hours) || hours <= 0) {
-      setMsg('مدت زمان باید بزرگ‌تر از صفر باشد.');
-      return KM.showToast('مدت زمان باید بزرگ‌تر از صفر باشد.', 'error');
-    }
-    if (!end) return setMsg('ساعت پایان حساب نشد. ساعت شروع و مدت زمان را بررسی کن.');
-    if (!isFinite(guests) || guests < 1) {
-      setMsg('تعداد مهمانان باید حداقل ۱ نفر باشد.');
-      return KM.showToast('تعداد مهمانان باید حداقل ۱ نفر باشد.', 'error');
-    }
-    if (!percent.ok) {
-      setMsg('درصد تخفیف بین ۰ تا ۱۰۰ باشد.');
-      return KM.showToast('درصد تخفیف بین ۰ تا ۱۰۰ باشد.', 'error');
-    }
-    if (foodInput.checked && !selectedFoods.length) return setMsg('برای مراسم با غذا، حداقل یک غذا اضافه کن.');
+    if (!isFinite(hours) || hours <= 0) return setMsg('مدت زمان باید بزرگ‌تر از صفر باشد.');
+    if (!isFinite(guests) || guests < 1) return setMsg('تعداد مهمانان باید حداقل ۱ نفر باشد.');
+    if (!percent.ok) return setMsg('درصد تخفیف بین ۰ تا ۱۰۰ باشد.');
+    if (foodInput.checked && !selectedFoods.length) return setMsg('برای مراسم با غذا، یک غذا انتخاب کنید.');
 
-    dateInput.value = KM.jalaliString(date.jy, date.jm, date.jd);
-    var calc = KM.computeHallPrice(type.key, foodInput.checked, hours, guests, culturalInput.checked, percent.percent, selectedFoods);
+    var startIso = KM.jalaliToIsoTehran(
+      KM.jalaliAsciiString(dateParsed.jy, dateParsed.jm, dateParsed.jd),
+      start.text
+    );
+    if (!startIso) return setMsg('تبدیل تاریخ و ساعت شروع ناموفق بود.');
 
-    var event = {
-      id: editingId || KM.makeId(),
-      customerName: name,
-      phone: phone,
-      eventType: type.label,
-      hasFood: foodInput.checked,
-      date: KM.jalaliString(date.jy, date.jm, date.jd),
-      startTime: KM.faDigits(start.text),
-      endTime: KM.faDigits(end.text),
-      hours: calc.hours,
-      guestsCount: calc.guests,
-      isCultural: culturalInput.checked,
-      manualDiscountPercent: calc.percent,
-      foods: foodInput.checked ? selectedFoods.map(function (item) {
-        return { name: item.name, price: item.price, quantity: item.quantity };
-      }) : [],
-      basePrice: calc.subtotal,
-      culturalDiscount: calc.culturalDiscount,
-      manualDiscountAmount: calc.manualDiscount,
-      totalPrice: calc.total,
-      createdAt: new Date().toISOString()
+    var payload = {
+      ceremony_type: type.apiType,
+      customer_name: name,
+      customer_phone: phoneDigits,
+      start_datetime: startIso,
+      duration_hours: hours,
+      guests_count: guests,
+      has_food: foodInput.checked,
+      is_cultural: culturalInput.checked,
+      manual_discount_percent: percent.percent
     };
 
-    var list = KM.getHallEvents();
+    if (foodInput.checked && selectedFoods[0]) {
+      payload.food_id = selectedFoods[0].food_id;
+      payload.food_quantity = selectedFoods[0].quantity;
+    }
 
-    if (editingId) {
-      var index = -1;
-      for (var i = 0; i < list.length; i++) {
-        if (list[i].id === editingId) { index = i; break; }
+    submitBtn.disabled = true;
+    try {
+      if (editingId) {
+        await KM.apiFetch('/api/ceremonies/' + encodeURIComponent(editingId), {
+          method: 'PUT',
+          body: payload
+        });
+        KM.showToast('تغییرات مراسم ذخیره شد.');
+      } else {
+        await KM.apiFetch('/api/ceremonies', {
+          method: 'POST',
+          body: payload
+        });
+        KM.showToast('مراسم با موفقیت ثبت شد.');
       }
-      if (index === -1) return setMsg('این مراسم پیدا نشد. صفحه را دوباره باز کن.');
-      event.createdAt = list[index].createdAt || event.createdAt;
-      list[index] = event;
-    } else {
-      list.push(event);
+      closeModal();
+      await loadData();
+    } catch (err) {
+      setMsg((err && err.message) || 'ثبت مراسم انجام نشد.');
+    } finally {
+      submitBtn.disabled = false;
     }
-
-    if (!KM.saveHallEvents(list)) {
-      setMsg('ذخیره مراسم ممکن نشد. فضای مرورگر را بررسی کنید.');
-      return KM.showToast('ذخیره مراسم ممکن نشد. فضای مرورگر را بررسی کنید.', 'error');
-    }
-
-    closeModal();
-    renderEvents();
-    KM.showToast(editingId ? 'تغییرات مراسم ذخیره شد.' : 'مراسم با موفقیت ثبت شد.');
   });
 
-  // ---------- حذف مراسم ----------
-
-  eventsBody.addEventListener('click', function (e) {
+  eventsBody.addEventListener('click', async function (e) {
     var editBtn = e.target.closest('.edit-btn');
     if (editBtn) {
-      var target = KM.getHallEvents().filter(function (ev) { return ev.id === editBtn.dataset.eventId; })[0];
+      var target = findEventById(editBtn.dataset.eventId);
       if (target) openModal(target);
       return;
     }
 
-    var btn = e.target.closest('.del-btn');
-    if (!btn) return;
-
+    var delBtn = e.target.closest('.del-btn');
+    if (!delBtn) return;
     if (!window.confirm('آیا از حذف این مراسم مطمئن هستید؟')) return;
 
-    var list = KM.getHallEvents().filter(function (ev) { return ev.id !== btn.dataset.eventId; });
-    KM.saveHallEvents(list);
-    renderEvents();
-    KM.showToast('مراسم حذف شد.');
+    try {
+      await KM.apiFetch('/api/ceremonies/' + encodeURIComponent(delBtn.dataset.eventId), {
+        method: 'DELETE'
+      });
+      KM.showToast('مراسم حذف شد.');
+      await loadData();
+    } catch (err) {}
   });
 
-  renderEvents();
+  async function init() {
+    var user = await KM.requireSession();
+    if (!user) return;
+    await KM.loadServerSettings();
+    await loadData();
+  }
+
+  init();
 })();

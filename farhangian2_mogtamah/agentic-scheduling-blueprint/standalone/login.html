@@ -116,49 +116,109 @@
 <script>
   (function () {
     'use strict';
+    const TOKEN_KEY = 'barino_token';
+    const LEGACY_AUTH_KEY = 'khaneMoallemAuth';
     const form = document.getElementById('loginForm');
     const username = document.getElementById('loginUsername');
     const password = document.getElementById('loginPassword');
     const msgs = document.getElementById('loginMsgs');
     const remember = document.getElementById('rememberMe');
-    const TEST_ID = 'rezaei1385';
-    const TEST_PASS = '0880458852';
-    const REMEMBER_KEY = 'khane_moallem_saved_user';
-    const AUTH_KEY = 'khaneMoallemAuth';
+    const submitBtn = document.getElementById('loginSubmit');
 
     function setMsg(kind, text) {
       msgs.className = 'msgs ' + kind;
       msgs.textContent = text;
     }
 
-    // پیشنهاد نام کاربری ذخیره‌شده. رمز عبور هیچ‌وقت ذخیره نمی‌شود.
-    try {
-      const saved = localStorage.getItem(REMEMBER_KEY);
-      if (saved) {
-        username.value = saved;
-        remember.checked = true;
+    function readToken() {
+      try {
+        return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || '';
+      } catch (err) {
+        return '';
       }
-    } catch (err) {}
+    }
 
-    form.addEventListener('submit', function (e) {
+    function saveToken(token, persist) {
+      try {
+        localStorage.removeItem(LEGACY_AUTH_KEY);
+        sessionStorage.removeItem(LEGACY_AUTH_KEY);
+        localStorage.removeItem(TOKEN_KEY);
+        sessionStorage.removeItem(TOKEN_KEY);
+        if (persist) {
+          localStorage.setItem(TOKEN_KEY, token);
+        } else {
+          sessionStorage.setItem(TOKEN_KEY, token);
+        }
+      } catch (err) {}
+    }
+
+    // اگر توکن قبلی معتبر باشد، مستقیم به داشبورد هدایت می‌شود
+    const existingToken = readToken();
+    if (existingToken) {
+      fetch('/api/auth/me', {
+        headers: { Authorization: 'Bearer ' + existingToken },
+      })
+        .then(function (res) {
+          if (res.ok) window.location.replace('dashboard.html');
+          else {
+            try {
+              localStorage.removeItem(TOKEN_KEY);
+              sessionStorage.removeItem(TOKEN_KEY);
+            } catch (err) {}
+          }
+        })
+        .catch(function () {});
+    }
+
+    form.addEventListener('submit', async function (e) {
       e.preventDefault();
       setMsg('', '');
-      if (!username.value.trim()) return setMsg('err', 'نام کاربری را وارد کنید.');
-      if (!password.value) return setMsg('err', 'رمز عبور را وارد کنید.');
-      if (username.value.trim() === TEST_ID && password.value === TEST_PASS) {
+
+      const userVal = username.value.trim();
+      const passVal = password.value;
+
+      if (!userVal) return setMsg('err', 'نام کاربری را وارد کنید.');
+      if (!passVal) return setMsg('err', 'رمز عبور را وارد کنید.');
+
+      submitBtn.disabled = true;
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: userVal, password: passVal }),
+        });
+
+        let data = null;
         try {
-          if (remember.checked) {
-            localStorage.setItem(REMEMBER_KEY, username.value.trim());
-          } else {
-            localStorage.removeItem(REMEMBER_KEY);
-          }
-          sessionStorage.setItem(AUTH_KEY, '1');
-          localStorage.setItem(AUTH_KEY, '1');
-        } catch (err) {}
+          data = await res.json();
+        } catch (err) {
+          data = null;
+        }
+
+        if (!res.ok) {
+          const message =
+            (data && data.message) ||
+            (res.status === 401
+              ? 'نام کاربری یا رمز عبور اشتباه است'
+              : res.status === 429
+                ? 'تعداد تلاش‌های ورود بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.'
+                : 'خطا در برقراری ارتباط با سرور.');
+          setMsg('err', message);
+          return;
+        }
+
+        if (!data || !data.token) {
+          setMsg('err', 'پاسخ احراز هویت از سرور نامعتبر است.');
+          return;
+        }
+
+        saveToken(data.token, !!remember.checked);
         setMsg('ok', '✓ ورود با موفقیت انجام شد');
         window.location.href = 'dashboard.html';
-      } else {
-        setMsg('err', 'نام کاربری یا رمز عبور اشتباه است.');
+      } catch (err) {
+        setMsg('err', 'اتصال به سرور برقرار نشد. لطفاً دوباره تلاش کنید.');
+      } finally {
+        submitBtn.disabled = false;
       }
     });
   })();

@@ -1,7 +1,6 @@
 /*
  * خانه معلم — صفحه رزرو سوئیت
- * تاریخ‌ها شمسی (جلالی) و ساعت‌ها به شکل رشته ذخیره می‌شوند.
- * همه مبالغ به تومان هستند.
+ * تمام داده‌ها از APIهای /api/suites و /api/reservations دریافت و ذخیره می‌شوند.
  */
 (function () {
   'use strict';
@@ -35,7 +34,10 @@
 
   var detailsModal = document.getElementById('detailsModal');
   var detailsList = document.getElementById('detailsList');
+  var settleBtn = document.getElementById('settleBtn');
 
+  var suites = [];
+  var activeReservations = [];
   var current = null; // { suite, reservation }
 
   // ---------- ابزار ----------
@@ -72,10 +74,31 @@
   function open(el) { el.hidden = false; }
   function close(el) { el.hidden = true; }
 
-  function escapeHtml(str) {
-    return String(str).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
+  function addMetaItem(listEl, label, value) {
+    var li = document.createElement('li');
+    li.appendChild(document.createTextNode(label + ': '));
+    var b = document.createElement('b');
+    b.textContent = value;
+    li.appendChild(b);
+    listEl.appendChild(li);
+  }
+
+  function findSuite(id) {
+    var numId = Number(id);
+    for (var i = 0; i < suites.length; i++) {
+      if (Number(suites[i].id) === numId) return suites[i];
+    }
+    return null;
+  }
+
+  function findActiveReservation(suiteId) {
+    var numId = Number(suiteId);
+    for (var i = 0; i < activeReservations.length; i++) {
+      if (Number(activeReservations[i].suite_id) === numId && activeReservations[i].status === 'active') {
+        return activeReservations[i];
+      }
+    }
+    return null;
   }
 
   function readPercent() {
@@ -87,9 +110,28 @@
   }
 
   function stayText(reservation) {
-    var from = reservation.checkIn + (reservation.checkInTime ? ' ساعت ' + reservation.checkInTime : '');
-    var to = reservation.checkOut + (reservation.checkOutTime ? ' ساعت ' + reservation.checkOutTime : '');
+    var from = faDigits(reservation.check_in_date || '') + (reservation.check_in_time ? ' ساعت ' + faDigits(reservation.check_in_time) : '');
+    var to = faDigits(reservation.check_out_date || '') + (reservation.check_out_time ? ' ساعت ' + faDigits(reservation.check_out_time) : '');
     return 'از ' + from + ' تا ' + to;
+  }
+
+  // ---------- بارگذاری از سرور ----------
+
+  async function loadData() {
+    try {
+      var results = await Promise.all([
+        KM.apiFetch('/api/suites'),
+        KM.apiFetch('/api/reservations?status=active')
+      ]);
+      suites = Array.isArray(results[0]) ? results[0] : [];
+      activeReservations = Array.isArray(results[1]) ? results[1] : [];
+      renderGrid();
+    } catch (err) {
+      grid.textContent = '';
+      var empty = document.createElement('p');
+      empty.textContent = (err && err.message) || 'دریافت لیست سوئیت‌ها ناموفق بود.';
+      grid.appendChild(empty);
+    }
   }
 
   // ---------- تقویم شمسی ----------
@@ -127,7 +169,7 @@
 
     var first = KM.toGregorian(dpYear, dpMonth, 1);
     var weekday = new Date(Date.UTC(first.gy, first.gm - 1, first.gd)).getUTCDay();
-    var offset = (weekday + 1) % 7; // شنبه ستون اول
+    var offset = (weekday + 1) % 7;
     var len = KM.jalaaliMonthLength(dpYear, dpMonth);
     var selected = dpInput ? KM.parseJalali(dpInput.value) : null;
     var today = KM.todayJalaliObj();
@@ -240,7 +282,7 @@
     input.addEventListener('change', function () {
       var p = KM.parseJalali(input.value);
       if (p) input.value = KM.jalaliString(p.jy, p.jm, p.jd);
-      handleDateChange(input);
+      recalc();
     });
   });
 
@@ -251,49 +293,56 @@
 
   function renderGrid() {
     grid.textContent = '';
-    KM.SUITES.forEach(function (suite) {
-      var reservation = KM.activeReservation(suite.id);
-      var cleaning = reservation ? null : KM.cleaningReservation(suite.id);
+    suites.forEach(function (suite) {
+      var reservation = findActiveReservation(suite.id);
+      var isBusy = suite.status === 'occupied' || Boolean(reservation);
+      var isCleaning = !isBusy && suite.status === 'cleaning';
+
       var card = document.createElement('article');
-      card.className = 'suite-card' + (reservation ? ' is-busy' : (cleaning ? ' is-cleaning' : ''));
+      card.className = 'suite-card' + (isBusy ? ' is-busy' : (isCleaning ? ' is-cleaning' : ''));
 
       var head = document.createElement('div');
       head.className = 'suite-head';
 
       var title = document.createElement('h2');
-      title.textContent = suite.name;
+      title.textContent = suite.name || ('سوئیت ' + faNum(suite.suite_number || suite.id));
 
       var badge = document.createElement('span');
-      badge.className = 'badge ' + (reservation ? 'busy' : (cleaning ? 'cleaning' : 'free'));
-      badge.textContent = reservation ? 'اشغال' : (cleaning ? 'در حال نظافت' : 'خالی');
+      badge.className = 'badge ' + (isBusy ? 'busy' : (isCleaning ? 'cleaning' : 'free'));
+      badge.textContent = isBusy ? 'اشغال' : (isCleaning ? 'در حال نظافت' : 'خالی');
 
       head.appendChild(title);
       head.appendChild(badge);
 
       var tags = document.createElement('div');
       tags.className = 'suite-tags';
-      tags.innerHTML =
-        '<span class="tag">' + faNum(suite.beds) + ' خوابه</span>' +
-        (suite.vip ? '<span class="tag vip">VIP</span>' : '');
+      var bedsTag = document.createElement('span');
+      bedsTag.className = 'tag';
+      bedsTag.textContent = faNum(suite.capacity || 2) + ' خوابه';
+      tags.appendChild(bedsTag);
+      if (suite.is_vip) {
+        var vipTag = document.createElement('span');
+        vipTag.className = 'tag vip';
+        vipTag.textContent = 'VIP';
+        tags.appendChild(vipTag);
+      }
 
       var meta = document.createElement('ul');
       meta.className = 'suite-meta';
-      meta.innerHTML =
-        '<li>دستشویی: <b>' + (suite.bath === 'outside' ? 'بیرون' : 'داخل') + '</b></li>' +
-        '<li>قیمت آزاد: <b>' + money(suite.free) + '</b></li>' +
-        '<li>قیمت فرهنگی: <b>' + money(suite.cultural) + '</b></li>';
+      addMetaItem(meta, 'دستشویی', suite.bath_location === 'outside' ? 'بیرون' : 'داخل');
+      addMetaItem(meta, 'قیمت آزاد', money(suite.base_price));
+      addMetaItem(meta, 'قیمت فرهنگی', money(suite.cultural_price));
 
       if (reservation) {
-        meta.innerHTML += '<li>مشتری: <b>' + escapeHtml(reservation.customerName || '—') + '</b></li>';
-        meta.innerHTML += '<li>مبلغ نهایی: <b>' + money(reservation.totalPrice) + '</b></li>';
-      } else if (cleaning) {
-        meta.innerHTML += '<li>مشتری قبلی: <b>' + escapeHtml(cleaning.customerName || '—') + '</b></li>';
-        meta.innerHTML += '<li>تسویه: <b>انجام شده</b></li>';
+        addMetaItem(meta, 'مشتری', reservation.guest_name || '—');
+        addMetaItem(meta, 'مبلغ نهایی', money(reservation.final_amount));
+      } else if (isCleaning) {
+        addMetaItem(meta, 'وضعیت', 'تسویه شده / منتظر نظافت');
       }
 
       var desc = document.createElement('p');
       desc.className = 'suite-desc';
-      desc.textContent = suite.description;
+      desc.textContent = suite.description || suite.category || '';
 
       card.appendChild(head);
       card.appendChild(tags);
@@ -304,7 +353,7 @@
         stay.className = 'suite-stay';
         stay.textContent = stayText(reservation);
         card.appendChild(stay);
-      } else if (cleaning) {
+      } else if (isCleaning) {
         var note = document.createElement('p');
         note.className = 'suite-stay';
         note.textContent = 'تسویه شده است. بعد از پایان نظافت، دکمه «پایان نظافت» را بزنید.';
@@ -316,8 +365,7 @@
       var actions = document.createElement('div');
       actions.className = 'suite-actions';
 
-      // سوئیت اشغال یا در حال نظافت: دکمه رزرو غیرفعال و خاکستری می‌شود.
-      if (reservation || cleaning) {
+      if (isBusy || isCleaning) {
         var blocked = document.createElement('button');
         blocked.type = 'button';
         blocked.className = 'suite-btn reserve';
@@ -329,16 +377,27 @@
 
       var btn = document.createElement('button');
       btn.type = 'button';
-      if (cleaning) {
+      if (isCleaning) {
         btn.className = 'suite-btn clean';
         btn.textContent = '✅ پایان نظافت (آماده تحویل)';
         btn.dataset.suiteId = suite.id;
         btn.dataset.action = 'clean-done';
-      } else {
-        btn.className = 'suite-btn ' + (reservation ? 'details' : 'reserve');
-        btn.textContent = reservation ? 'جزئیات / تسویه' : 'رزرو';
+      } else if (reservation) {
+        btn.className = 'suite-btn details';
+        btn.textContent = 'جزئیات / تسویه';
         btn.dataset.suiteId = suite.id;
-        btn.dataset.action = reservation ? 'details' : 'reserve';
+        btn.dataset.action = 'details';
+      } else if (isBusy) {
+        btn.className = 'suite-btn clean';
+        btn.textContent = 'آماده‌سازی';
+        btn.disabled = !KM.isAdmin();
+        btn.dataset.suiteId = suite.id;
+        btn.dataset.action = 'mark-empty';
+      } else {
+        btn.className = 'suite-btn reserve';
+        btn.textContent = 'رزرو';
+        btn.dataset.suiteId = suite.id;
+        btn.dataset.action = 'reserve';
       }
       actions.appendChild(btn);
 
@@ -349,14 +408,13 @@
 
   // ---------- محاسبه زنده ----------
 
-  // خطای تاریخ‌ها: خروج قبل از ورود ممنوع است.
   function dateError() {
     var inRaw = String(checkInInput.value || '').trim();
     var outRaw = String(checkOutInput.value || '').trim();
     if (!inRaw || !outRaw) return '';
     var diff = KM.jalaliDiffDays(inRaw, outRaw);
     if (diff === null) return 'تاریخ ورود و خروج را کامل وارد کنید. نمونه: ۱۴۰۵/۰۹/۲۰';
-    if (diff < 0) return 'تاریخ خروج نباید قبل از تاریخ ورود باشد.';
+    if (diff < 1) return 'تاریخ خروج باید حداقل یک روز بعد از تاریخ ورود باشد.';
     return '';
   }
 
@@ -381,54 +439,50 @@
     return { nights: nights, calc: calc, percentOk: percent.ok, error: err };
   }
 
-  function handleDateChange() {
-    recalc();
-  }
-
   // ---------- پایان نظافت ----------
 
-  function finishCleaning(suite) {
-    var ok = window.confirm('آیا نظافت ' + suite.name + ' تمام شده است؟');
-    if (!ok) return;
+  async function finishCleaning(suite) {
+    var suiteTitle = suite.name || ('سوئیت ' + faNum(suite.id));
+    if (!window.confirm('آیا نظافت ' + suiteTitle + ' تمام شده است؟')) return;
 
-    var list = KM.getReservations();
-    var found = false;
-    for (var i = 0; i < list.length; i++) {
-      if (Number(list[i].suiteId) === Number(suite.id) && list[i].status === 'cleaning') {
-        list[i].status = 'empty';
-        list[i].cleanedAt = new Date().toISOString();
-        found = true;
-      }
+    try {
+      await KM.apiFetch('/api/suites/' + encodeURIComponent(suite.id) + '/end-cleaning', {
+        method: 'POST'
+      });
+      KM.showToast(suiteTitle + ' آماده تحویل شد.');
+      await loadData();
+    } catch (err) {
+      // پیام خطا توسط apiFetch نمایش داده شده است
     }
+  }
 
-    if (!found) {
-      KM.showToast('رزروی در حال نظافت برای این سوئیت پیدا نشد.', 'error');
-      renderGrid();
-      return;
-    }
+  async function markEmpty(suite) {
+    var suiteTitle = suite.name || ('سوئیت ' + faNum(suite.id));
+    if (!window.confirm('وضعیت ' + suiteTitle + ' به «خالی» تغییر کند؟')) return;
 
-    if (!KM.saveReservations(list)) {
-      KM.showToast('ذخیره تغییرات ممکن نشد. دوباره تلاش کنید.', 'error');
-      return;
-    }
-
-    renderGrid();
-    KM.showToast(suite.name + ' آماده تحویل شد.');
+    try {
+      await KM.apiFetch('/api/suites/' + encodeURIComponent(suite.id) + '/status', {
+        method: 'PUT',
+        body: { status: 'empty' }
+      });
+      KM.showToast('وضعیت ' + suiteTitle + ' به‌روزرسانی شد.');
+      await loadData();
+    } catch (err) {}
   }
 
   // ---------- مودال رزرو ----------
 
   function openReserve(suite) {
-    if (KM.activeReservation(suite.id)) {
+    if (findActiveReservation(suite.id) || suite.status === 'occupied') {
       KM.showToast('این سوئیت اشغال است. برای رزرو جدید اول تسویه کنید.', 'error');
       return;
     }
-    if (KM.cleaningReservation(suite.id)) {
+    if (suite.status === 'cleaning') {
       KM.showToast('این سوئیت در حال نظافت است. اول «پایان نظافت» را بزنید.', 'error');
       return;
     }
     current = { suite: suite, reservation: null };
-    reserveTitle.textContent = 'رزرو ' + suite.name;
+    reserveTitle.textContent = 'رزرو ' + (suite.name || ('سوئیت ' + faNum(suite.id)));
     reserveForm.reset();
     culturalInput.checked = false;
     manualInput.value = '0';
@@ -449,25 +503,22 @@
 
   function openDetails(suite, reservation) {
     current = { suite: suite, reservation: reservation };
+    detailsList.textContent = '';
 
-    var nights = Number(reservation.nights) || 0;
-    var calc = KM.computePrice(suite, !!reservation.isCultural, nights, Number(reservation.manualPercent) || 0);
-    var base = reservation.basePrice != null ? reservation.basePrice : calc.base;
-    var culturalDiscount = reservation.culturalDiscount != null ? reservation.culturalDiscount : calc.culturalDiscount;
-    var manualDiscount = reservation.manualDiscount != null ? reservation.manualDiscount : 0;
-    var total = reservation.totalPrice != null ? reservation.totalPrice : calc.total;
-
-    detailsList.innerHTML =
-      '<li>سوئیت: <b>' + suite.name + '</b></li>' +
-      '<li>مشتری: <b>' + escapeHtml(reservation.customerName || '—') + '</b></li>' +
-      '<li>شماره تماس: <b>' + escapeHtml(reservation.phone || '—') + '</b></li>' +
-      '<li>ورود: <b>' + reservation.checkIn + (reservation.checkInTime ? ' — ساعت ' + reservation.checkInTime : '') + '</b></li>' +
-      '<li>خروج: <b>' + reservation.checkOut + (reservation.checkOutTime ? ' — ساعت ' + reservation.checkOutTime : '') + '</b></li>' +
-      '<li>تعداد شب: <b>' + faNum(nights) + '</b></li>' +
-      '<li>مبلغ پایه: <b>' + money(base) + '</b></li>' +
-      '<li>تخفیف فرهنگی: <b>−' + money(culturalDiscount) + '</b></li>' +
-      '<li>تخفیف دستی' + (reservation.manualPercent ? ' (' + faNum(reservation.manualPercent) + '٪)' : '') + ': <b>−' + money(manualDiscount) + '</b></li>' +
-      '<li>مبلغ نهایی: <b>' + money(total) + '</b></li>';
+    addMetaItem(detailsList, 'سوئیت', suite.name || ('سوئیت ' + faNum(suite.id)));
+    addMetaItem(detailsList, 'مشتری', reservation.guest_name || '—');
+    addMetaItem(detailsList, 'شماره تماس', reservation.guest_phone ? faDigits(reservation.guest_phone) : '—');
+    addMetaItem(detailsList, 'ورود', faDigits(reservation.check_in_date || '—') + (reservation.check_in_time ? ' — ساعت ' + faDigits(reservation.check_in_time) : ''));
+    addMetaItem(detailsList, 'خروج', faDigits(reservation.check_out_date || '—') + (reservation.check_out_time ? ' — ساعت ' + faDigits(reservation.check_out_time) : ''));
+    addMetaItem(detailsList, 'تعداد شب', faNum(reservation.nights_count || 0));
+    addMetaItem(detailsList, 'مبلغ پایه', money(reservation.base_amount));
+    addMetaItem(detailsList, 'تخفیف فرهنگی', '−' + money(reservation.cultural_discount_amount));
+    addMetaItem(
+      detailsList,
+      'تخفیف دستی' + (reservation.manual_discount_percent ? ' (' + faNum(reservation.manual_discount_percent) + '٪)' : ''),
+      '−' + money(reservation.manual_discount_amount)
+    );
+    addMetaItem(detailsList, 'مبلغ نهایی', money(reservation.final_amount));
 
     open(detailsModal);
   }
@@ -477,26 +528,17 @@
   grid.addEventListener('click', function (e) {
     var btn = e.target.closest('.suite-btn');
     if (!btn) return;
-    var suite = KM.getSuite(btn.dataset.suiteId);
+    var suite = findSuite(btn.dataset.suiteId);
     if (!suite) return;
 
     if (btn.dataset.action === 'clean-done') {
       finishCleaning(suite);
-      return;
-    }
-
-    if (btn.dataset.action === 'reserve') {
-      if (KM.activeReservation(suite.id)) {
-        KM.showToast('این سوئیت اشغال است. برای رزرو جدید اول تسویه کنید.', 'error');
-        return;
-      }
-      if (KM.cleaningReservation(suite.id)) {
-        KM.showToast('این سوئیت در حال نظافت است. اول «پایان نظافت» را بزنید.', 'error');
-        return;
-      }
+    } else if (btn.dataset.action === 'mark-empty') {
+      markEmpty(suite);
+    } else if (btn.dataset.action === 'reserve') {
       openReserve(suite);
-    } else {
-      var reservation = KM.activeReservation(suite.id);
+    } else if (btn.dataset.action === 'details') {
+      var reservation = findActiveReservation(suite.id);
       if (reservation) openDetails(suite, reservation);
     }
   });
@@ -512,7 +554,7 @@
     recalc();
   });
 
-  reserveForm.addEventListener('submit', function (e) {
+  reserveForm.addEventListener('submit', async function (e) {
     e.preventDefault();
     var suite = current && current.suite;
     if (!suite) return;
@@ -525,8 +567,7 @@
     var outTime = normalizeTime(checkOutTime.value);
     var percent = readPercent();
 
-    if (!name) return setMsg('نام مشتری را وارد کنید.');
-    if (!phone) return setMsg('شماره تماس را وارد کنید.');
+    if (!name || name.length < 2) return setMsg('نام مشتری را کامل وارد کنید.');
     if (!/^0?\d{10}$/.test(phone)) return setMsg('شماره تماس معتبر نیست. نمونه: ۰۹۱۲۳۴۵۶۷۸۹');
     if (!inDate) return setMsg('تاریخ ورود معتبر نیست. نمونه: ۱۴۰۵/۰۹/۲۰');
     if (!outDate) return setMsg('تاریخ خروج معتبر نیست. نمونه: ۱۴۰۵/۰۹/۲۳');
@@ -535,57 +576,36 @@
     if (!percent.ok) return setMsg('درصد تخفیف بین ۰ تا ۱۰۰ باشد.');
 
     var diff = KM.jalaliDiffDays(inDate, outDate);
-    if (diff === null || diff < 0) {
-      setMsg('تاریخ خروج نباید قبل از تاریخ ورود باشد.');
-      return KM.showToast('تاریخ خروج نباید قبل از تاریخ ورود باشد.', 'error');
+    if (diff === null || diff < 1) {
+      setMsg('تاریخ خروج باید بعد از تاریخ ورود باشد.');
+      return KM.showToast('تاریخ خروج باید بعد از تاریخ ورود باشد.', 'error');
     }
 
-    var nights = KM.nightsBetween(inDate, outDate);
-    if (nights < 1) {
-      setMsg('تعداد شب باید حداقل ۱ باشد.');
-      return KM.showToast('تعداد شب باید حداقل ۱ باشد.', 'error');
+    submitBtn.disabled = true;
+    try {
+      await KM.apiFetch('/api/reservations', {
+        method: 'POST',
+        body: {
+          suite_id: Number(suite.id),
+          guest_name: name,
+          guest_phone: phone,
+          check_in_date: toEnglishDigits(inDate),
+          check_out_date: toEnglishDigits(outDate),
+          check_in_time: inTime,
+          check_out_time: outTime,
+          is_cultural: culturalInput.checked,
+          manual_discount_percent: percent.percent
+        }
+      });
+
+      close(reserveModal);
+      KM.showToast('رزرو ' + (suite.name || ('سوئیت ' + faNum(suite.id))) + ' با موفقیت ثبت شد.');
+      await loadData();
+    } catch (err) {
+      setMsg((err && err.message) || 'ثبت رزرو انجام نشد.');
+    } finally {
+      submitBtn.disabled = false;
     }
-
-    if (KM.activeReservation(suite.id)) {
-      setMsg('این سوئیت در این لحظه رزرو شده است.');
-      return KM.showToast('این سوئیت در این لحظه رزرو شده است.', 'error');
-    }
-
-    var isCultural = culturalInput.checked;
-    var calc = KM.computePrice(suite, isCultural, nights, percent.percent);
-
-    var reservation = {
-      id: KM.makeId(),
-      suiteId: suite.id,
-      suiteName: suite.name,
-      customerName: name,
-      phone: phone,
-      isCultural: isCultural,
-      checkIn: inDate,
-      checkInTime: faDigits(inTime),
-      checkOut: outDate,
-      checkOutTime: faDigits(outTime),
-      nights: nights,
-      basePrice: calc.base,
-      culturalDiscount: calc.culturalDiscount,
-      manualDiscount: calc.manualDiscount,
-      manualPercent: calc.percent,
-      totalPrice: calc.total,
-      status: 'active'
-    };
-
-    var list = KM.getReservations();
-    list.push(reservation);
-    if (!KM.saveReservations(list)) {
-      setMsg('ذخیره رزرو ممکن نشد. فضای مرورگر را بررسی کنید.');
-      return KM.showToast('ذخیره رزرو ممکن نشد. فضای مرورگر را بررسی کنید.', 'error');
-    }
-
-    checkInInput.value = inDate;
-    checkOutInput.value = outDate;
-    close(reserveModal);
-    renderGrid();
-    KM.showToast('رزرو ' + suite.name + ' با موفقیت ثبت شد.');
   });
 
   document.getElementById('closeModal').addEventListener('click', function () {
@@ -619,28 +639,35 @@
     if (!detailsModal.hidden) close(detailsModal);
   });
 
-  document.getElementById('settleBtn').addEventListener('click', function () {
+  settleBtn.addEventListener('click', async function () {
     var suite = current && current.suite;
     var reservation = current && current.reservation;
     if (!suite || !reservation) return;
 
-    var ok = window.confirm('رزرو ' + suite.name + ' تسویه و آزاد شود؟');
-    if (!ok) return;
+    var suiteTitle = suite.name || ('سوئیت ' + faNum(suite.id));
+    if (!window.confirm('رزرو ' + suiteTitle + ' تسویه و به وضعیت نظافت منتقل شود؟')) return;
 
-    var list = KM.getReservations();
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].id === reservation.id) {
-        list[i].status = 'cleaning';
-        list[i].settled = true;
-        list[i].settledAt = new Date().toISOString();
-        break;
-      }
+    settleBtn.disabled = true;
+    try {
+      await KM.apiFetch('/api/reservations/' + encodeURIComponent(reservation.id) + '/check-out', {
+        method: 'POST'
+      });
+      close(detailsModal);
+      KM.showToast('رزرو ' + suiteTitle + ' تسویه شد و سوئیت در حال نظافت است.');
+      await loadData();
+    } catch (err) {
+      // پیام خطا نمایش داده شده است
+    } finally {
+      settleBtn.disabled = false;
     }
-    KM.saveReservations(list);
-    close(detailsModal);
-    renderGrid();
-    KM.showToast('رزرو ' + suite.name + ' تسویه شد و سوئیت در حال نظافت است.');
   });
 
-  renderGrid();
+  async function init() {
+    var user = await KM.requireSession();
+    if (!user) return;
+    await KM.loadServerSettings();
+    await loadData();
+  }
+
+  init();
 })();

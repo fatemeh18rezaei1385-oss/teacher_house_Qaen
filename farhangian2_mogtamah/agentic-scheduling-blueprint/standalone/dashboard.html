@@ -399,80 +399,130 @@
 <script>
   (function () {
     'use strict';
-    const AUTH_KEY = 'khaneMoallemAuth';
+    const KM = window.KhaneMoallem;
+    if (!KM) return;
 
-    let loggedIn = false;
-    try {
-      loggedIn = localStorage.getItem(AUTH_KEY) === '1' || sessionStorage.getItem(AUTH_KEY) === '1';
-    } catch (err) {}
-
-    if (!loggedIn) {
-      window.location.replace('login.html');
-      return;
-    }
-
-    // مقایسه دو تاریخ شمسی بدون حساسیت به ارقام فارسی/انگلیسی
     function sameJalali(a, b) {
       if (!a || !b) return false;
-      if (!window.KhaneMoallem || !window.KhaneMoallem.parseJalali) return String(a) === String(b);
-      const pa = window.KhaneMoallem.parseJalali(a);
-      const pb = window.KhaneMoallem.parseJalali(b);
+      const pa = KM.parseJalali(a);
+      const pb = KM.parseJalali(b);
       if (!pa || !pb) return String(a).trim() === String(b).trim();
       return pa.jy === pb.jy && pa.jm === pb.jm && pa.jd === pb.jd;
     }
 
-    // آمار از localStorage
-    const KM = window.KhaneMoallem;
-    if (KM) {
-      const active = KM.activeReservations();
-      const today = KM.todayJalali();
-      const todayCount = active.filter(function (r) { return r.checkIn === today; }).length;
-      const occupiedEl = document.getElementById('occupiedStat');
-      const todayEl = document.getElementById('todayStat');
-      occupiedEl.innerHTML = KM.faNum(active.length) + ' <small>از ۱۳</small>';
-      todayEl.textContent = KM.faNum(todayCount);
+    function setStatWithUnit(el, valueText, unitText) {
+      if (!el) return;
+      el.textContent = '';
+      el.appendChild(document.createTextNode(valueText + ' '));
+      const small = document.createElement('small');
+      small.textContent = unitText;
+      el.appendChild(small);
+    }
 
-      // رنگ کارت سوئیت بر اساس وضعیت + یادداشت نظافت
-      const cleaningCount = KM.getReservations().filter(function (r) { return r.status === 'cleaning'; }).length;
+    function eventLine(ev, when) {
+      return (
+        when +
+        ' (' +
+        KM.faDigits(ev.event_date_jalali || '') +
+        ') مراسم ' +
+        (ev.event_label || ev.ceremony_type || '—') +
+        ' برای ' +
+        (ev.customer_name || '—') +
+        ' با ' +
+        KM.faNum(ev.guests_count || 0) +
+        ' مهمان دارید. زمان آماده‌سازی غذا و انبار را فراموش نکنید.'
+      );
+    }
+
+    async function loadDashboard() {
+      const user = await KM.requireSession();
+      if (!user) return;
+
+      const brandSub = document.querySelector('.brand-sub');
+      if (brandSub) {
+        brandSub.textContent = 'خوش آمدید، ' + (user.full_name || user.username || 'کاربر');
+      }
+
+      const isAdmin = user.role === 'ADMIN';
+      const settingsLink = document.querySelector('.btn-settings');
+      const netCard = document.getElementById('netCard');
+      const resetRevenueBtn = document.getElementById('resetRevenueBtn');
+      const checksBox = document.getElementById('checksBox');
+
+      // اعمال محدودیت نمایش بر اساس نقش (RBAC)
+      if (settingsLink) settingsLink.hidden = !isAdmin;
+      if (netCard) netCard.hidden = !isAdmin;
+      if (resetRevenueBtn) resetRevenueBtn.hidden = !isAdmin;
+      if (checksBox) checksBox.hidden = true;
+
+      const today = KM.todayJalali();
+      const todayApi = KM.toEnglishDigits(today);
+
+      const dateEl = document.getElementById('todayDate');
+      if (dateEl) dateEl.textContent = 'امروز: ' + today;
+
+      const [suitesRes, activeRes, dailyRes, remindersRes, ceremoniesRes] =
+        await Promise.allSettled([
+          KM.apiFetch('/api/suites', { silent: true }),
+          KM.apiFetch('/api/reservations?status=active', { silent: true }),
+          KM.apiFetch('/api/reports/daily?date=' + encodeURIComponent(todayApi), { silent: true }),
+          KM.apiFetch('/api/ceremonies/reminders', { silent: true }),
+          KM.apiFetch('/api/ceremonies', { silent: true }),
+        ]);
+
+      const suites = suitesRes.status === 'fulfilled' && Array.isArray(suitesRes.value)
+        ? suitesRes.value
+        : [];
+      const activeList = activeRes.status === 'fulfilled' && Array.isArray(activeRes.value)
+        ? activeRes.value
+        : [];
+      const daily = dailyRes.status === 'fulfilled' && dailyRes.value ? dailyRes.value : null;
+      const reminders = remindersRes.status === 'fulfilled' && remindersRes.value
+        ? remindersRes.value
+        : { today: [], tomorrow: [] };
+      const allCeremonies = ceremoniesRes.status === 'fulfilled' && Array.isArray(ceremoniesRes.value)
+        ? ceremoniesRes.value
+        : [];
+
+      const totalSuites = suites.length || 13;
+      const occupiedCount = suites.filter(function (s) { return s.status === 'occupied'; }).length;
+      const cleaningCount = suites.filter(function (s) { return s.status === 'cleaning'; }).length;
+
+      const occupiedEl = document.getElementById('occupiedStat');
+      setStatWithUnit(occupiedEl, KM.faNum(occupiedCount), 'از ' + KM.faNum(totalSuites));
+
       const occupiedCard = document.getElementById('occupiedCard');
       const cleaningNote = document.getElementById('cleaningNote');
       if (occupiedCard) {
-        occupiedCard.className = 'stat-card ' + (cleaningCount ? 'is-cleaning' : (active.length ? 'is-occupied' : 'is-free'));
+        occupiedCard.className =
+          'stat-card ' +
+          (cleaningCount ? 'is-cleaning' : occupiedCount ? 'is-occupied' : 'is-free');
       }
       if (cleaningNote) {
         cleaningNote.hidden = cleaningCount === 0;
-        cleaningNote.textContent = cleaningCount ? KM.faNum(cleaningCount) + ' سوئیت در حال نظافت' : '';
+        cleaningNote.textContent = cleaningCount
+          ? KM.faNum(cleaningCount) + ' سوئیت در حال نظافت'
+          : '';
       }
 
-      // درآمد امروز = جمع مبلغ فاکتورهای تسویه‌شده (تومان)
-      const income = KM.getRevenue();
-      document.getElementById('incomeStat').innerHTML = KM.faNum(income) + ' <small>تومان</small>';
+      const todayCount = activeList.filter(function (r) {
+        return sameJalali(r.check_in_date, today);
+      }).length;
+      const todayEl = document.getElementById('todayStat');
+      if (todayEl) todayEl.textContent = KM.faNum(todayCount);
 
-      // سود خالص امروز = درآمد تسویه‌شده امروز منهای هزینه‌های امروز
-      const updateNet = function () {
+      const income = daily ? Number(daily.revenue) || 0 : 0;
+      setStatWithUnit(document.getElementById('incomeStat'), KM.faNum(income), 'تومان');
+
+      if (isAdmin && netCard) {
         const netEl = document.getElementById('netStat');
-        const netCard = document.getElementById('netCard');
-        if (!netEl || !netCard) return;
-        const net = KM.getRevenue() - KM.totalCostsForDate(KM.todayJalali());
-        netEl.innerHTML = KM.faNum(net) + ' <small>تومان</small>';
+        const net = daily && daily.net_profit != null ? Number(daily.net_profit) : 0;
+        setStatWithUnit(netEl, KM.faNum(net), 'تومان');
         netCard.className = 'stat-card ' + (net < 0 ? 'is-loss' : 'is-profit');
-      };
-      updateNet();
+      }
 
-      // یادآوری مراسم امروز و فردا
-      const tomorrowDate = new Date();
-      tomorrowDate.setDate(tomorrowDate.getDate() + 1);
-      const tomorrowObj = KM.toJalaali(tomorrowDate.getFullYear(), tomorrowDate.getMonth() + 1, tomorrowDate.getDate());
-      const tomorrow = KM.jalaliString(tomorrowObj.jy, tomorrowObj.jm, tomorrowObj.jd);
-      const events = KM.getHallEvents();
-      const todayEvents = events.filter(function (ev) { return ev.date === today; });
-      const tomorrowEvents = events.filter(function (ev) { return ev.date === tomorrow; });
-
-      const eventLine = function (ev, when) {
-        return when + ' (' + KM.faDigits(ev.date) + ') مراسم ' + (ev.eventType || '—') +
-          ' برای ' + (ev.customerName || '—') + ' با ' + KM.faNum(ev.guestsCount) + ' مهمان دارید. ' +
-          'زمان آماده‌سازی غذا و انبار را فراموش نکنید.';
-      };
+      const todayReminders = Array.isArray(reminders.today) ? reminders.today : [];
+      const tomorrowReminders = Array.isArray(reminders.tomorrow) ? reminders.tomorrow : [];
 
       const reminderBox = document.getElementById('reminderBox');
       const todayReminder = document.getElementById('todayReminder');
@@ -480,64 +530,43 @@
       const tomorrowReminder = document.getElementById('tomorrowReminder');
       const tomorrowReminderText = document.getElementById('tomorrowReminderText');
 
-      if (todayEvents.length) {
-        todayReminder.hidden = false;
-        todayReminderText.textContent = todayEvents.map(function (ev) { return eventLine(ev, 'امروز'); }).join(' ');
+      if (todayReminder && todayReminderText) {
+        todayReminder.hidden = todayReminders.length === 0;
+        todayReminderText.textContent = todayReminders
+          .map(function (ev) { return eventLine(ev, 'امروز'); })
+          .join(' ');
       }
-      if (tomorrowEvents.length) {
-        tomorrowReminder.hidden = false;
-        tomorrowReminderText.textContent = tomorrowEvents.map(function (ev) { return eventLine(ev, 'فردا'); }).join(' ');
+      if (tomorrowReminder && tomorrowReminderText) {
+        tomorrowReminder.hidden = tomorrowReminders.length === 0;
+        tomorrowReminderText.textContent = tomorrowReminders
+          .map(function (ev) { return eventLine(ev, 'فردا'); })
+          .join(' ');
       }
-      reminderBox.hidden = !todayEvents.length && !tomorrowEvents.length;
-
-      // چک‌های نزدیک سررسید (تا ۳ روز آینده)
-      const dueChecks = KM.getPaidInvoices().filter(function (inv) {
-        if (!inv.checkDetails || !inv.checkDetails.dueDate) return false;
-        const diff = KM.jalaliDiffDays(today, inv.checkDetails.dueDate);
-        return diff !== null && diff >= 0 && diff <= 3;
-      }).sort(function (a, b) {
-        return a.checkDetails.dueDate < b.checkDetails.dueDate ? -1 : 1;
-      });
-
-      const checksBox = document.getElementById('checksBox');
-      const checksList = document.getElementById('checksList');
-      if (checksBox && checksList && dueChecks.length) {
-        checksList.textContent = '';
-        dueChecks.forEach(function (inv) {
-          const li = document.createElement('li');
-          li.textContent = 'چک شماره ' + KM.faDigits(inv.checkDetails.number) +
-            ' — ' + inv.checkDetails.bank +
-            ' — سررسید ' + KM.faDigits(inv.checkDetails.dueDate) +
-            ' — مبلغ ' + KM.faNum(inv.checkDetails.amount || inv.total) + ' تومان' +
-            ' — ' + (inv.customerName || '—');
-          checksList.appendChild(li);
-        });
-        checksBox.hidden = false;
-      } else if (checksBox) {
-        checksBox.hidden = true;
+      if (reminderBox) {
+        reminderBox.hidden = !todayReminders.length && !tomorrowReminders.length;
       }
 
-      // مراسم‌های پیش‌رو = مراسم‌های امروز و بعد
-      const upcomingEvents = KM.getHallEvents().filter(function (ev) {
-        return KM.isUpcomingJalali(ev.date);
+      const upcomingEvents = allCeremonies.filter(function (ev) {
+        return ev.status !== 'cancelled' && KM.isUpcomingJalali(ev.event_date_jalali);
       }).length;
-      document.getElementById('eventsStat').textContent = KM.faNum(upcomingEvents);
+      const eventsStat = document.getElementById('eventsStat');
+      if (eventsStat) eventsStat.textContent = KM.faNum(upcomingEvents);
 
-      // برنامه امروز
       const inEl = document.getElementById('todayIn');
       const outEl = document.getElementById('todayOut');
       const eventsEl = document.getElementById('todayEvents');
-      const dateEl = document.getElementById('todayDate');
-      if (dateEl) dateEl.textContent = 'امروز: ' + today;
       if (inEl && outEl && eventsEl) {
-        // فقط رزروهای فعال مقایسه می‌شوند؛ رکورد تسویه‌شده یا در حال نظافت شمرده نمی‌شود.
-        const openRes = KM.activeReservations();
-        const arrivals = openRes.filter(function (r) { return sameJalali(r.checkIn, today); }).length;
-        const departures = openRes.filter(function (r) { return sameJalali(r.checkOut, today); }).length;
-        const eventsToday = KM.getHallEvents().filter(function (ev) { return sameJalali(ev.date, today); }).length;
-        inEl.innerHTML = KM.faNum(arrivals) + ' <small>نفر</small>';
-        outEl.innerHTML = KM.faNum(departures) + ' <small>نفر</small>';
-        eventsEl.innerHTML = KM.faNum(eventsToday) + ' <small>مراسم</small>';
+        const arrivals = activeList.filter(function (r) {
+          return sameJalali(r.check_in_date, today);
+        }).length;
+        const departures = activeList.filter(function (r) {
+          return sameJalali(r.check_out_date, today);
+        }).length;
+        const eventsToday = todayReminders.length;
+
+        setStatWithUnit(inEl, KM.faNum(arrivals), 'نفر');
+        setStatWithUnit(outEl, KM.faNum(departures), 'نفر');
+        setStatWithUnit(eventsEl, KM.faNum(eventsToday), 'مراسم');
 
         const todayGrid = document.getElementById('todayGrid');
         const todayEmpty = document.getElementById('todayEmpty');
@@ -545,27 +574,38 @@
         if (todayGrid) todayGrid.hidden = none;
         if (todayEmpty) todayEmpty.hidden = !none;
       }
+
+      const anyFailed = [suitesRes, activeRes, dailyRes, remindersRes, ceremoniesRes].some(
+        function (r) { return r.status === 'rejected'; }
+      );
+      if (anyFailed) {
+        const firstErr = [suitesRes, activeRes, dailyRes, remindersRes, ceremoniesRes].find(
+          function (r) { return r.status === 'rejected'; }
+        );
+        if (firstErr && firstErr.reason && firstErr.reason.status !== 401) {
+          KM.showToast(firstErr.reason.message || 'بخشی از اطلاعات داشبورد دریافت نشد.', 'error');
+        }
+      }
     }
 
-    document.getElementById('resetRevenueBtn').addEventListener('click', function () {
-      if (!window.confirm('صندوق امروز بسته شود؟ درآمد امروز صفر می‌شود.')) return;
-      if (!window.KhaneMoallem) return;
-      window.KhaneMoallem.resetRevenue();
-      document.getElementById('incomeStat').innerHTML =
-        window.KhaneMoallem.faNum(0) + ' <small>تومان</small>';
-      const net = 0 - window.KhaneMoallem.totalCostsForDate(window.KhaneMoallem.todayJalali());
-      document.getElementById('netStat').innerHTML =
-        window.KhaneMoallem.faNum(net) + ' <small>تومان</small>';
-      document.getElementById('netCard').className = 'stat-card ' + (net < 0 ? 'is-loss' : 'is-profit');
-    });
+    const resetBtn = document.getElementById('resetRevenueBtn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        KM.showToast(
+          'درآمد روزانه به‌صورت خودکار از فاکتورهای تسویه‌شده در پایگاه داده محاسبه می‌شود.',
+          'ok'
+        );
+      });
+    }
 
-    document.getElementById('logoutBtn').addEventListener('click', function () {
-      try {
-        localStorage.removeItem(AUTH_KEY);
-        sessionStorage.removeItem(AUTH_KEY);
-      } catch (err) {}
-      window.location.href = 'login.html';
-    });
+    const logoutBtn = document.getElementById('logoutBtn');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', function () {
+        KM.logout();
+      });
+    }
+
+    loadDashboard();
   })();
 </script>
 </body>
