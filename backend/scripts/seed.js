@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { closePool, query } from '../db.js';
+import { ensureDefaultSettings } from '../services/settingsService.js';
 import { hashPassword } from '../utils/bcrypt.js';
 
 async function seedAdmin() {
@@ -40,10 +41,12 @@ async function seedAdmin() {
 
     if (rows.length === 0) {
       console.log(`[SEED] کاربر "${username}" از قبل وجود دارد؛ تغییری اعمال نشد.`);
-      return;
+    } else {
+      console.log('[SEED] کاربر مدیر اولیه با موفقیت ساخته شد:', rows[0]);
     }
 
-    console.log('[SEED] کاربر مدیر اولیه با موفقیت ساخته شد:', rows[0]);
+    const insertedSettings = await ensureDefaultSettings();
+    console.log(`[SEED] تنظیمات پیش‌فرض بررسی شد (تعداد کلیدهای جدید درج‌شده: ${insertedSettings}).`);
   } catch (err) {
     console.error('[SEED] خطا در ساخت کاربر مدیر اولیه:', err.code || err.message);
     process.exitCode = 1;

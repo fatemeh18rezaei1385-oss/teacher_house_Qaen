@@ -637,13 +637,21 @@ INSERT INTO catering_items (slug, name, price) VALUES
     ('drink-water', 'آب معدنی', 40000)
 ON CONFLICT (slug) DO NOTHING;
 
-INSERT INTO settings (setting_key, amount_value, numeric_value, description) VALUES
-    ('ceremony_hourly_rate',               2500000, NULL,  'نرخ ساعتی سالن مراسم شادی و عزا (تومان)'),
-    ('meeting_hourly_rate',                1000000, NULL,  'نرخ ساعتی سالن برای جلسه اداری (تومان)'),
-    ('catering_with_food_per_person',        50000, NULL,  'هزینه پذیرایی سرانه مراسم با غذا (تومان)'),
-    ('catering_without_food_per_person',     30000, NULL,  'هزینه پذیرایی سرانه مراسم بدون غذا (تومان)'),
-    ('suite_cultural_discount_per_night',   200000, NULL,  'تخفیف فرهنگی ثابت هر شب سوئیت (تومان)'),
-    ('food_cultural_discount_percent',        NULL, 10.00, 'درصد تخفیف فرهنگی غذا'),
-    ('ceremony_cultural_discount_percent',    NULL, 10.00, 'درصد تخفیف فرهنگی مراسم'),
-    ('cheque_alert_days',                     NULL,  3.00, 'بازه هشدار چک‌های نزدیک سررسید (روز)')
+INSERT INTO settings (setting_key, amount_value, numeric_value, text_value, description) VALUES
+    ('currency',                             NULL,  NULL, 'IRR',         'واحد پول پیش‌فرض سامانه'),
+    ('timezone',                             NULL,  NULL, 'Asia/Tehran', 'منطقه زمانی سامانه'),
+    ('cultural_discount_percent',            NULL, 10.00, NULL,          'درصد تخفیف فرهنگی عمومی'),
+    ('suite_cultural_discount',            200000,  NULL, NULL,          'تخفیف فرهنگی ثابت هر شب سوئیت'),
+    ('ceremony_hourly_rate_wedding',      2500000,  NULL, NULL,          'نرخ ساعتی سالن مراسم شادی و عزا'),
+    ('ceremony_hourly_rate_office',       1000000,  NULL, NULL,          'نرخ ساعتی سالن برای جلسه اداری'),
+    ('ceremony_reception_with_food',        50000,  NULL, NULL,          'هزینه پذیرایی سرانه مراسم با غذا'),
+    ('ceremony_reception_without_food',     30000,  NULL, NULL,          'هزینه پذیرایی سرانه مراسم بدون غذا'),
+    ('ceremony_hourly_rate',              2500000,  NULL, NULL,          'نرخ ساعتی سالن مراسم شادی و عزا (تومان)'),
+    ('meeting_hourly_rate',               1000000,  NULL, NULL,          'نرخ ساعتی سالن برای جلسه اداری (تومان)'),
+    ('catering_with_food_per_person',       50000,  NULL, NULL,          'هزینه پذیرایی سرانه مراسم با غذا (تومان)'),
+    ('catering_without_food_per_person',    30000,  NULL, NULL,          'هزینه پذیرایی سرانه مراسم بدون غذا (تومان)'),
+    ('suite_cultural_discount_per_night',  200000,  NULL, NULL,          'تخفیف فرهنگی ثابت هر شب سوئیت (تومان)'),
+    ('food_cultural_discount_percent',       NULL, 10.00, NULL,          'درصد تخفیف فرهنگی غذا'),
+    ('ceremony_cultural_discount_percent',   NULL, 10.00, NULL,          'درصد تخفیف فرهنگی مراسم'),
+    ('cheque_alert_days',                    NULL,  3.00, NULL,          'بازه هشدار چک‌های نزدیک سررسید (روز)')
 ON CONFLICT (setting_key) DO NOTHING;
