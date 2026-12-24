@@ -1,181 +1,219 @@
-# AGENTS.md — دستورالعمل‌های توسعه و تست سامانه مدیریت خانه معلم
+# AGENTS.md — قواعد توسعه khane-moallem
 
-این فایل مرجع اصلی قوانین، استانداردها، ساختار معماری و رویه کاری عامل‌های هوش مصنوعی (AI Agents) و توسعه‌دهندگان در این مخزن است.
+این سند برای پیاده‌سازی **سامانه مدیریت خانه معلم**، پروژه `khane-moallem`، نوشته شده است. محصول یک وب‌اپلیکیشن تک‌کاربره است؛ فقط Admin/پذیرش استفاده می‌کند. نیازمندی‌ها و قیمت‌گذاری دقیق در `docs/PRD.md` و `docs/SRS.md` هستند؛ در مواجهه conflict ابتدا PRD/SRS + user clarification را بروز کن، چیزی از source اصلی بی‌سابقه نساز.
 
----
+## 1. Source of truth
 
-## ۱. معرفی پروژه
+ترتیب:
 
-- **نام پروژه:** سامانه مدیریت خانه معلم (قائن)
-- **نام بسته:** `khane-moallem`
-- **پشته فناوری:** Node.js (ESM، نسخه `>=20.0.0`) + Express + PostgreSQL
-- **دامنه کاربرد:** مدیریت یکپارچه سوئیت‌ها، رزروها، سالن مراسم و جلسات، سفارش غذا و نوشیدنی (پذیرایی)، هزینه‌ها، انبار، صدور فاکتور و تسویه، گزارش‌های روزانه/ماهانه و تنظیمات سیستم.
-- **نکته مهم رابط کاربری:** طراحی HTML/CSS و فایل‌های موجود در رابط کاربری `standalone/` نباید بدون درخواست صریح تغییر داده شوند.
+1. دستور فعلی کاربر.
+2. `SPEC.md` / `PLAN.md` تأییدشده feature.
+3. ADRهای accepted.
+4. `docs/PRD.md`, `docs/SRS.md`, `docs/ARCHITECTURE.md`.
+5. implementation + tests موجود.
+6. فرض‌های مدل.
 
----
+**قانون باز:** هر فرضیه‌ای که داده، pricing، discount، timezone، availability، security یا scope را تغییر دهد، بدون تأیید نباید پیاده‌سازی شود؛ آن را در PRD/SRS «سؤال باز» و feature PLAN ثبت کن. این repo snapshot به‌تنهایی app runtime ندارد؛ claim test/implementation نکن.
 
-## ۲. استانداردهای کدنویسی
+## 2. Feature intake
 
-- **توابع ناهمگام:** استفاده انحصاری از `async/await` برای تمام عملیات I/O و پایگاه داده (پرهیز از زنجیره‌های تو در توی `.then()` و `callback`).
-- **نام‌گذاری:**
-  - متغیرها، توابع و ماژول‌های جاوااسکریپت: `camelCase`
-  - ثابت‌های سراسری: `UPPER_SNAKE_CASE`
-  - کلاس‌ها و خطاهای سفارشی (مثل `AppError`): `PascalCase`
-  - نام جدول‌ها و ستون‌های PostgreSQL: `snake_case`
-- **ساختار ماژول‌ها:** تفکیک مسئولیت‌ها بین `routes/` (مسیریابی و middleware)، `controllers/` (دریافت/پاسخ HTTP و اعتبارسنجی اولیه)، `services/` (منطق کسب‌وکار و کوئری‌های پیچیده) و `utils/` (ابزارهای کمکی).
-- **کامنت‌گذاری:** نوشتن کامنت کوتاه و دقیق به زبان فارسی برای بخش‌های پیچیده، قواعد محاسبات مالی، تراکنش‌ها و قفل‌گذاری رکوردها.
-- **ممنوعیت متغیرهای global:** تعریف یا اتکا به متغیرهای سراسری (`globalThis` یا وضعیت مشترک تغییرپذیر در حافظه بین درخواست‌ها) ممنوع است. وضعیت برنامه باید در PostgreSQL نگهداری شود.
-- **نوع ماژول:** تمام فایل‌های بک‌اند با استاندارد ES Modules (`import`/`export`) نوشته می‌شوند.
+قبل از هر تغییر behavioral:
 
----
+1. دقیقاً task خواسته‌شده را مشخص کن؛ دامنه را گسترش نده.
+2. Feature ID در `Task-List.md`.
+3. `docs/features/F-###-short-name/SPEC.md` و `PLAN.md`.
+4. Actors/permissions، user journeys، validation، failure paths.
+5. Acceptance criteria objectively verifiable.
+6. Data/API/security/operations impact + migration + rollback.
+7. ADR اگر architecture/decision جدید.
+8. تأیید product قبل implementation.
+9. Correction یا change of focus newest user instruction است؛ فقط بخش‌های مرتبط را تغییر بده.
 
-## ۳. استانداردهای امنیتی
+**حذف فایل‌ها:** بدون درخواست صریح، هیچ file/folder قدیمی حذف نکن. در task فعلی فایل‌های obsolete فقط list پیشنهاد حذف ارائه شود. rename/move هم links و deployment references را reconcile کن.
 
-- **جلوگیری از SQL Injection:** تمام کوئری‌های PostgreSQL باید ۱۰۰٪ پارامتری (`$1`, `$2`, ...) باشند. الحاق مستقیم رشته ورودی کاربر به متن SQL اکیداً ممنوع است.
-- **احراز هویت (Authentication):** استفاده از JWT (`jsonwebtoken`) با امضای `HS256` و خواندن `JWT_SECRET` و `JWT_EXPIRES_IN` از متغیرهای محیطی (`.env`). توکن در هدر `Authorization: Bearer <token>` ارسال می‌شود و وضعیت فعال بودن کاربر (`users.is_active`) در سرور بررسی می‌گردد.
-- **کنترل دسترسی مبتنی بر نقش (RBAC):** پیروی از اصل **Default Deny**؛ هر مسیر محافظت‌شده ابتدا `requireAuth` و سپس `requireRole(...)` را اجرا می‌کند (`ADMIN` و `RECEPTION`).
-- **هش رمز عبور:** استفاده از `bcrypt` با ضریب هزینه `BCRYPT_COST` از متغیرهای محیطی؛ هرگز رمز عبور متنی در کد، لاگ یا اسکریپت‌های Seed ذخیره/هاردکد نمی‌شود.
-- **هدرهای امنیتی:** فعال‌سازی `helmet` روی سرور Express با تنظیمات سازگار با محیط اجرا.
-- **محدودیت نرخ درخواست (Rate Limiting):** اعمال `express-rate-limit` روی مسیرهای حساس (به‌ویژه `POST /api/auth/login` و کلیه مسیرهای `/api`).
-- **اعتبارسنجی ورودی سمت سرور:** بررسی نوع، طول، بازه عددی (مثل درصد بین `0` تا `100` و مبالغ غیرمنفی)، کلیدهای مجاز (پرهیز از prototype pollution مثل `__proto__`, `constructor`, `prototype`) و فرمت تاریخ‌ها در سمت سرور پیش از اجرای کوئری.
-- **مدیریت اسرار:** تمام اطلاعات حساس (`DATABASE_URL`, `JWT_SECRET`, `INITIAL_ADMIN_PASSWORD` و ...) فقط از طریق متغیرهای محیطی تأمین می‌شوند و در `.env.example` فقط کلیدهای نمونه بدون مقدار واقعی درج می‌شوند.
-- **ثبت لاگ عملیات حساس (Audit Log):** تمامی تغییرات مهم (ورود ناموفق/موفق، خروج، تغییر وضعیت سوئیت، ثبت/ویرایش/حذف رزرو و سفارش، مراسم، هزینه‌ها، تراکنش انبار، تسویه فاکتور، حذف گزارش و تغییر تنظیمات) همراه با `before_json`، `after_json`، کاربر عامل و IP در جدول `audit_logs` ثبت می‌شوند.
+## 3. TDD
 
----
+برای هر behavior change:
 
-## ۴. استانداردهای API
+1. **Red:** test که behavior مورد نیاز را verify و فعلاً fail می‌کند.
+2. **Green:** minimal implementation.
+3. **Refactor:** بدون تغییر behavior.
+4. relevant test + regression + lint/typecheck.
 
-- **سبک معماری:** RESTful API با پیشوند `/api/`.
-- **کدهای وضعیت استاندارد HTTP:**
-  - `200 OK`: دریافت، ویرایش یا حذف موفق
-  - `201 Created`: ایجاد موفق رکورد جدید
-  - `400 Bad Request`: خطای اعتبارسنجی ورودی یا پارامترهای نامعتبر
-  - `401 Unauthorized`: نبود توکن، انقضا یا نامعتبر بودن JWT / اطلاعات ورود
-  - `403 Forbidden`: عدم دسترسی نقش کاربر به عملیات درخواستی
-  - `404 Not Found`: منبع یا رکورد درخواستی یافت نشد
-  - `409 Conflict`: تداخل داده‌ها (مثل رزرو دوبل سوئیت/سالن یا کلید تکراری)
-  - `500 Internal Server Error`: خطای غیرمنتظره سرور (بدون افشای stack trace یا جزئیات داخلی در پاسخ)
-- **قالب استاندارد خطا:**
-  ```json
-  {
-    "error": "ERROR_CODE",
-    "statusCode": 400,
-    "message": "توضیح فارسی، واضح و کاربرپسند خطا"
-  }
-  ```
-- **مستندسازی:** هر endpoint جدید یا تغییر در قرارداد ورودی/خروجی باید در فایل `docs/API-DOCUMENTATION.md` به‌روزرسانی شود.
+Test observable behavior; test comparing value to itself is invalid. Pricing tests باید expected value مستقل داشته باشند. Money integer **Toman**؛ no floating point. Failed test را silence نکن؛ cause یا test requirement conflict را شفاف کن. Production checks را weaken نکن.
 
----
+## 4. Architecture
 
-## ۵. استانداردهای دیتابیس
+- Modular monolith.
+- **Next.js + Node.js + PostgreSQL**; TypeScript.
+- Next.js App Router/Route Handlers یا Node service boundary؛ API prefix `/api/v1` unless feature says otherwise.
+- Modules: `auth`, `suites`, `hall`, `orders`, `pricing`, `invoices`, `admin`, `audit`, `shared`.
+- Pure domain logic؛ transactions at application boundary; request-scoped DB sessions; explicit transaction boundaries.
+- ORM/migration framework pending ADR; **no `create_all()` in app startup**, no silent schema changes.
+- Suite inventory + hall reservations + orders + invoice recalculation in one PostgreSQL source of truth.
+- API validation + serialization; safe stable errors `code`, `message`, `fieldErrors`.
+- Idempotency for retried reservation/invoice creation; pagination; server authorization.
+- Timestamps persisted UTC ISO 8601; suite dates property-local; display `Asia/Tehran`; no local-time DB storage.
+- Background jobs only when required; no delivery/driver/tracking infrastructure.
 
-- **موتور پایگاه داده:** PostgreSQL با تعریف کامل اسکیما در `backend/schema.sql`.
-- **تراکنش‌های اتمیک (Transactions):** تمام عملیات چندمرحله‌ای و مالی (تسویه فاکتور و ثبت اقلام آن، ثبت تراکنش انبار و به‌روزرسانی موجودی، ویرایش گروهی تنظیمات، حذف نرم گزارش‌ها) باید با `withTransaction` در قالب `BEGIN / COMMIT / ROLLBACK` اجرا شوند.
-- **قفل‌گذاری رکورد (`FOR UPDATE`):** در عملیات هم‌زمان و حساس به مقدار قبلی (تغییر موجودی انبار، تسویه فاکتور، به‌روزرسانی تنظیمات)، خواندن رکورد پیش از تغییر باید با `SELECT ... FOR UPDATE` انجام شود.
-- **جلوگیری از رزرو دوبل (`EXCLUDE` Constraint):** برای جلوگیری از هم‌پوشانی زمانی رزرو سوئیت‌ها و مراسم در سطح دیتابیس از اکستنشن `btree_gist` و محدودیت‌های `EXCLUDE` در PostgreSQL استفاده می‌شود و خطای `23P01` به پاسخ `409 Conflict` نگاشت می‌گردد.
-- **ایندکس‌گذاری:** تعریف ایندکس روی ستون‌های پرکاربرد در فیلتر و مرتب‌سازی (کلیدهای خارجی، وضعیت‌ها، تاریخ‌ها، `audit_logs` و کلیدهای یکتا).
-- **حذف نرم (Soft Delete):** برای داده‌های تاریخی و مالی حساس (مثل فاکتورها و گزارش‌ها) و اقلام انبار، به‌جای حذف فیزیکی از `deleted_at` یا `is_active = FALSE` استفاده می‌شود.
-- **یکپارچگی اسکیما:** اسکریپت‌های Seed و درج تنظیمات پیش‌فرض باید idempotent باشند (`ON CONFLICT ... DO NOTHING`).
+## 5. Domain invariants
 
----
+### Suites
 
-## ۶. استانداردهای تست
+- Exactly 13 seeded suites; IDs/numbers 1..13.
+- 8 suites × 2 beds; 3 suites × 3 beds VIP; 2 suites × 4 beds VIP.
+- Suites **2,3,4,5,8,9,10,11**: 2-bed.
+- Suites **1,6,7**: 3-bed VIP.
+- Suites **12,13**: 4-bed VIP.
+- Suites **4,5**: 2-bed, bathroom outside; all other listed suites bathroom inside.
+- No invented extra beds, VIP rules, guest count, child policy or capacity rules.
+- Free/Farhangian rate per night; `nights = checkOut - checkIn`, positive integer.
+- Half-open `[checkIn,checkOut)`; no active overlap per suite; back-to-back allowed; `checkIn < checkOut`.
+- Farhangian discount per night = `freePerNight - farhangianPerNight`; current source amount 200 thousand Toman pending confirmation; selected Farhangian nightly rate not discounted twice.
+- Cancellation/noShow releases availability; history not deleted; active status transitions validated.
 
-- **تست‌های سرتاسری (E2E):** استفاده از **Playwright** برای بررسی سناریوهای کامل کاربر (ورود، مدیریت سوئیت، رزرو بدون تداخل، سفارش غذا/پذیرایی، مراسم، فاکتور و تسویه، گزارش روزانه و تنظیمات).
-- **تست‌های واحد (Unit Test):** استفاده از **Jest** برای تست توابع خالص و سرویس‌های محاسباتی (تبدیل تاریخ شمسی/میلادی، محاسبه قیمت و تخفیف سوئیت/غذا/مراسم، تجمیع فاکتور و اعتبارسنجی تنظیمات).
-- **تست‌های RBAC:** بررسی صریح اینکه نقش `RECEPTION` به مسیرهای اختصاصی `ADMIN` (مانند ویرایش قیمت سوئیت، حذف هزینه/کالا، گزارش ماهانه، حذف گزارش و تغییر تنظیمات) با خطای `403` مسدود می‌شود و درخواست‌های بدون JWT پاسخ `401` می‌گیرند.
-- **تست‌های امنیتی:**
-  - تست عدم پذیرش payloadهای مشکوک به SQL Injection
-  - تست محدودیت Rate Limit در `/api/auth/login`
-  - تست جلوگیری از رزرو دوبل هم‌زمان (`409 Conflict`)
-  - تست نبود افشای اطلاعات حساس (رمز هش‌شده، `JWT_SECRET`، stack trace) در پاسخ‌ها
-- **بررسی نحو و ساخت:** اجرای `npm run build` و `npm run lint` پیش از نهایی کردن هر تغییر.
+### Hall
 
----
+- Single hall.
+- Event types `Aghd`, `Wedding`, `Khatm`, `Tazieh`, `OfficialMeeting` = عقد، عروسی، ختم، تعزیه، جلسه اداری.
+- Packages `CeremonyWithoutFood`, `CeremonyWithFood`, `OfficialMeeting`.
+- `startAt < endAt`; positive `durationHours`; `attendees >= 1`.
+- No active overlap; half-open `[startAt,endAt)`; back-to-back allowed; concurrent create/update protected in PostgreSQL.
+- Farhangian hall discount = 10%; anti-double-discount rules in PRD §7.5.
+- No invented scheduling hours, buffer, capacity, holidays, setup/cleanup, minimum duration or extra event types.
 
-## ۷. استانداردهای Git
+### Orders
 
-- **کار روی برنچ مجزا:** هر تغییر جدید باید روی یک برنچ مستقل انجام شود؛ از کامیت مستقیم روی `main` پرهیز کنید.
-- **نام‌گذاری برنچ‌ها:**
-  - قابلیت جدید: `feature-<name>` (مثال: `feature-settings-api`)
-  - رفع خطا: `fix-<name>`
-  - مستندات: `docs-<name>`
-- **کامیت‌های اتمیک:** هر کامیت باید یک تغییر مشخص، کامل و قابل بررسی را شامل شود با پیام کوتاه و گویا.
-- **مرج به `main`:** فقط پس از اجرای موفق بررسی‌های نحو (`npm run lint` / `npm run build`) و تست‌های مرتبط، برنچ به `main` مرج شود.
+- Food `CheloKabab`, `CheloMorgh`, `JoojehKabab`, `Vaziri`.
+- Persian labels چلوکباب، چلو مرغ، جوجه‌کباب، وزیری.
+- Drinks `Soda`, `MineralWater`.
+- Soda price 55,000 Toman; MineralWater price 40,000 Toman per unit.
+- Farhangian food discount = 10%; no independent drink discount; no double discount.
+- Positive integer quantity; price + item totals snapshot.
+- Order items may attach to suite/hall/independent reservation; no duplicate inclusion.
 
----
+### Invoice
 
-## ۸. ساختار پوشه‌ها
+- Integer Toman `subtotal`, `discount`, `total`; `total = subtotal - discount`; total not negative.
+- `Farhangian` explicit; discounts calculated server-side.
+- No hidden tax/service/add-on; `ROUND_HALF_UP` integer Toman pending policy.
+- Detailed lines; `subtotal - discount = total`; header/lines reconcile.
+- Snapshot pricing at issue; issued invoice immutable or corrected with correction document.
+- Recompute drafts after reservation/package/item/quantity/duration/attendees/Farhangian/pricing changes.
+- Unique invoice number; audit; print-friendly Persian.
+- No online payment requirement.
 
-```text
-├── backend/
-│   ├── routes/
-│   ├── controllers/
-│   ├── services/
-│   ├── middleware/
-│   ├── utils/
-│   ├── scripts/
-│   └── schema.sql
-├── docs/
-├── frontend/ (یا standalone/ در مسیر farhangian2_mogtamah/agentic-scheduling-blueprint/standalone/)
-├── tests/
-├── .env.example
-└── AGENTS.md
-```
+## 6. Pricing reference (source + pending unit confirmations)
 
-مستندات کلیدی موجود در پروژه:
-- `DATABASE-DESIGN.md`: طراحی کامل جداول و روابط پایگاه داده
-- `docs/SRS.md`: مشخصات نیازمندی‌های نرم‌افزار
-- `docs/API-DOCUMENTATION.md`: مستندات کامل APIها
-- `docs/role-permission-matrix.md`: ماتریس دسترسی نقش‌ها (`ADMIN` و `RECEPTION`)
-- `docs/dashboard-specification.md`: مشخصات داشبورد
-- `docs/user-journey.md`: سفر کاربر
-- `docs/test-plan.md`: برنامه تست
-- `docs/deployment-and-ci-cd.md`: راهنمای استقرار و CI/CD
+### Suites — source amounts in thousands Toman per night
 
----
+| Suite group | Free | Farhangian |
+|---|---:|---:|
+| 4,5 — 2-bed outside | 800 | 600 |
+| 2,3,8,9,10,11 — 2-bed inside | 900 | 700 |
+| 1,6,7 — 3-bed VIP inside | 1300 | 1100 |
+| 12,13 — 4-bed VIP inside | 1500 | 1300 |
 
-## ۹. دستورالعمل‌های اجرا
+Actual DB values must multiply source thousands by 1,000. Convert to integer Toman; no float.
 
-- **نصب پکیج‌ها:**
-  ```bash
-  npm install
-  ```
-- **اجرای سرور در محیط توسعه:**
-  ```bash
-  npm run dev
-  ```
-- **اجرای سرور در محیط عملیاتی:**
-  ```bash
-  npm start
-  ```
-- **اجرای مایگریشن دیتابیس (ساخت جداول و داده‌های پایه):**
-  ```bash
-  npm run db:migrate
-  ```
-- **ساخت کاربر اولیه `ADMIN` و تنظیمات پیش‌فرض (نیازمند `DATABASE_URL` و `INITIAL_ADMIN_PASSWORD`):**
-  ```bash
-  npm run db:seed
-  ```
-- **گرفتن نسخه پشتیبان (Backup) از PostgreSQL:**
-  ```bash
-  npm run db:backup
-  ```
-- **بررسی نحو و Lint فایل‌های بک‌اند:**
-  ```bash
-  npm run lint && npm run build
-  ```
+### Food — source numeric value per unit
 
----
+چلوکباب 600; چلو مرغ 400; جوجه‌کباب 500; وزیری 700. **Currency unit + per-person/per-package basis pending confirmation**; Farhangian discount 10%. Never silently assume source value is Toman vs thousands.
 
-## ۱۰. دستورالعمل‌های AI Agent
+### Drinks — integer Toman per unit
 
-هر عامل هوش مصنوعی پیش از ایجاد یا ویرایش هر بخش از پروژه موظف است مراحل زیر را به ترتیب رعایت کند:
+نوشابه 55,000; آب معدنی 40,000. Inclusion in hall package must not double count.
 
-1. **مطالعه مستندات پیش از تغییر:** پیش از هرگونه ویرایش کد، فایل‌های مرتبط در `docs/` (به‌ویژه `API-DOCUMENTATION.md`، `role-permission-matrix.md` و `DATABASE-DESIGN.md`) و `backend/schema.sql` را بررسی کنید.
-2. **تدوین SPEC و PLAN پیش از پیاده‌سازی:** برای تغییرات غیرجزئی، ابتدا مشخصات دقیق ورودی/خروجی و قوانین امنیتی (`SPEC`) و سپس گام‌های اجرایی (`PLAN`) را بنویسید.
-3. **رعایت محدوده تغییر:** فقط فایل‌های لازم برای همان وظیفه را تغییر دهید و از بازنویسی بخش‌های نامرتبط یا تغییر دیزاین HTML/CSS بدون درخواست صریح خودداری کنید.
-4. **نگارش تست پس از پیاده‌سازی:** پس از افزودن هر قابلیت یا API، تست‌های مرتبط (واحد/RBAC/امنیتی و در صورت نیاز E2E) را بنویسید و `npm run lint` و `npm run build` را اجرا کنید.
-5. **کار روی برنچ جدید:** تغییرات را روی برنچ `feature-<name>` پیاده‌سازی و با کامیت‌های اتمیک ثبت کنید.
-6. **مرج پس از تأیید تست‌ها:** تنها پس از عبور موفقیت‌آمیز تست‌ها و بررسی مستندات، برنچ را به `main` مرج نمایید.
-7. **عدم ایجاد اطلاعات حساس جعلی:** هرگز رمز عبور، کلید API یا `JWT_SECRET` واقعی یا هاردکدشده در کد، فایل‌های SQL یا مستندات قرار ندهید.
+### Hall — source numeric value
+
+Ceremony = عقد/عروسی/ختم/تعزیه.
+
+| Package | Hourly | Per person | Food etc |
+|---|---:|---:|---|
+| CeremonyWithoutFood | 2500/hour | 30000/person | no implicit food |
+| CeremonyWithFood | zero | 50000/person | source inclusion + explicit add-ons; avoid duplicate |
+| OfficialMeeting | 1000/hour | no implicit per-person | explicit add-ons only |
+
+Farhangian hall discount 10%. **Currency unit pending confirmation.** Formulas in PRD §7.4; no inferred inclusions. Source itself conflicts in wording; don't resolve silently.
+
+## 7. Backend rules
+
+- Validate all external input.
+- No raw string SQL concatenation.
+- Safe auth; no plain-text/reversible passwords; password hashes only.
+- No secrets in repo/logs; `.env` ignored; `.env.example` safe.
+- No passwords/tokens/private data in logs; audit safe before/after.
+- Least privilege; no extra access.
+- CSRF, secure HTTP-only session, rate limits, safe CORS if needed.
+- `409 Conflict` availability conflict; `400/422` validation; `401/403` auth; `404` not found; stable code + Persian UI message + fieldErrors.
+- Request body cannot choose `discount`, `total`, `subtotal`, role or admin id; server recomputes.
+- Price snapshots immutable for issued invoices; `pricingVersion` recorded.
+- All reservation writes transactional; re-check overlap on create/update inside transaction.
+- Concurrency protection in PostgreSQL, not only JS check-then-insert. Suggested suite `EXCLUDE` on `daterange`, hall `EXCLUDE` on `tstzrange`, with `btree_gist`; or per-resource `FOR UPDATE` + overlap check in one transaction. ADR required.
+- Race-safe retry/idempotency.
+- No delete of reservation history; order-line delete does not mean repository/reservation deletion.
+- Audit create/update/cancel/pricing/invoice/auth sensitive operations.
+- No test data modifications to claim test passed; checks must measure real work.
+
+## 8. Frontend rules
+
+- Next.js + React + TypeScript.
+- Persian Farsi, RTL, responsive, print-friendly invoice.
+- Brand/name **خانه معلم**; app id `khane-moallem`.
+- Single admin login; no registration; ForgotPassword not Register.
+- Required Farsi login strings: «خانه معلم»، «ورود به پنل مدیریت»، «نام کاربری»، «رمز عبور».
+- Current standalone login has title/form/brand; current `standalone/register.html` prototype contains ForgotPassword; physical rename optional separately.
+- Reusable components, route modules, typed API client, state management as needed.
+- Every field label; keyboard/focus; contrast; accessible errors; no color-only status.
+- Loading/empty/error/retry/success states.
+- Prevent double-submit; confirm cancel and destructive edit.
+- Server remains source of truth for pricing/availability; UI recalc preview only.
+- Show discount details and Farhangian flag; show which pricing unit/source version used.
+- No stale old delivery app references in active UI/docs.
+
+## 9. Database + migration
+
+- PostgreSQL production + test + local where practical; no SQLite production.
+- Schema migration + rollback; versioned; test on clean DB + existing data.
+- Seed suites, pricing, menu, hall config, single admin only with securely provided secrets; no hardcoded production password.
+- Constraints: positive money/quantity/duration; `checkIn < checkOut`; `startAt < endAt`; `subtotal/discount/total`; unique reservation/invoice IDs; FKs; check `farhangian`; valid event/package/status.
+- Availability exclusion constraints or equivalent locks; PostgreSQL-specific concurrency test.
+- Index suite+date range, hall range, status, created/updated, reservation refs.
+- No deletion/migration that drops existing user work without backup + explicit approval.
+- Backup/restore + retention policy before production.
+
+## 10. Test strategy
+
+Unit pricing:
+- per suite Free/Farhangian per night + nights;
+- 13 inventory mapping;
+- Farhangian suite discount not double applied;
+- food four items + quantity + 10%;
+- drinks + 55,000 + 40,000;
+- hall WithoutFood = hourly + per-person;
+- hall WithFood = per-person + meals - no double + hourly=0;
+- OfficialMeeting = hourly + explicit;
+- Farhangian hall =10%; no double;
+- integer rounding; no negative total; no invented tax;
+- invoice reconciliation + snapshot + recalc;
+- invalid inputs + boundary dates/duration + back-to-back;
+- overlap for suite/hall + self-update + cancelled.
+
+Integration: repositories, transactions, migrations, auth, pricing config, invoice persistence, audit, API error shape, pagination.  
+Concurrency: simultaneous suite overlap, hall overlap, repeated create/retry, edit/cancel races on PostgreSQL.  
+E2E: login Persian, forgot password, suite reservation, hall event type/package, food/drinks, Farhangian, invoice print, cancellation, search, permissions; standalone smoke.  
+Security: unauthenticated/unauthorized, CSRF, rate limit, injection, secret leakage, invoice tampering, discount tampering, session revocation.  
+Regression: run relevant + full suites after meaningful change; lint + typecheck; build. Report only checks actually run; no silent legacy test weakening.
+
+## 11. Communication + docs
+
+Per task include map, confirmed acceptance, test plan, migration/docs impact, scope guards, open questions, rollout.  
+Update Task-List + PRD/SRS/ARCHITECTURE + relevant ADR + `.env.example` when adding config; do not create new docs for unchanged templates.  
+Final report list changed files, obsolete-file suggestions (not deleted), checks run/not run, failures, assumptions and user questions.  
+Respond in user's language; concise but complete; honestly mark inferred vs verified.  
+No hidden thinking; no claiming undone work.  
+When feature instruction conflicts with PRD/AGENTS/user higher instruction, say conflict + chosen reading; if not permitted to resolve, ask instead of silently implementing.
+
+## 12. Current template state
+
+Only docs + standalone prototypes + minimal `package.json.name=khane-moallem`. No Next.js source, DB migrations, package dependencies or test runner installed yet. standalone login test credentials `admin/1234` are prototype only; production admin must be securely seeded. Original topic references in historical files should not be copied into khane-moallem. Nothing was deleted.
