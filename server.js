@@ -7,12 +7,7 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
-const STATIC_DIR = path.join(
-  __dirname,
-  'farhangian2_mogtamah',
-  'agentic-scheduling-blueprint',
-  'standalone'
-);
+const STATIC_DIR = path.join(__dirname, 'standalone');
 
 app.use(express.static(STATIC_DIR, { index: 'login.html' }));
 

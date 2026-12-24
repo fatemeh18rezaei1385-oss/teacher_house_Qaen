@@ -45,9 +45,7 @@
 │   ├── API-DOCUMENTATION.md
 │   ├── test-plan.md
 │   └── deployment-and-ci-cd.md
-└── farhangian2_mogtamah/
-    └── agentic-scheduling-blueprint/
-        └── standalone/                # فایل‌های HTML/CSS/JS فعلی (دست‌نخورده)
+└── standalone/                        # فایل‌های HTML/CSS/JS فعلی (دست‌نخورده)
 ```
 
 ---

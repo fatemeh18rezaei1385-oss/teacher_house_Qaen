@@ -11,13 +11,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const ROOT_DIR = path.resolve(__dirname, '..');
-const STATIC_DIR = path.join(
-  ROOT_DIR,
-  'farhangian2_mogtamah',
-  'agentic-scheduling-blueprint',
-  'standalone'
-);
+const STATIC_DIR = path.join(__dirname, '..', 'standalone');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;

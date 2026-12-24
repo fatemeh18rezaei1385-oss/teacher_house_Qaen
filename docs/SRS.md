@@ -18,7 +18,7 @@
 | **مدیریت مرکز** | جناب آقای رضا صفاری (ثابت: ۰۵۶-۳۲۵۲۲۴۸۵ \| همراه: ۰۹۱۵۳۶۱۰۶۳۳ \| پذیرش و سفارشات: ۰۹۱۵۶۶۳۰۹۱۸) |
 | **نسخه فعلی نرم‌افزار** | پروتوتایپ تحت وب با HTML/CSS/JS خالص + `localStorage` |
 | **معماری هدف** | Node.js + PostgreSQL + احراز هویت مبتنی بر JWT و `bcrypt` + تست E2E با Playwright |
-| **اسناد مرتبط** | [`PRD.md`](../farhangian2_mogtamah/agentic-scheduling-blueprint/docs/PRD.md)، [`ARCHITECTURE.md`](../farhangian2_mogtamah/agentic-scheduling-blueprint/docs/ARCHITECTURE.md)، [`ROADMAP.md`](../farhangian2_mogtamah/agentic-scheduling-blueprint/docs/ROADMAP.md)، [`README.md`](../farhangian2_mogtamah/agentic-scheduling-blueprint/README.md) |
+| **اسناد مرتبط** | [`README.md`](../README.md)، [`DATABASE-DESIGN.md`](../DATABASE-DESIGN.md)، [`API-DOCUMENTATION.md`](API-DOCUMENTATION.md)، [`role-permission-matrix.md`](role-permission-matrix.md)، [`test-plan.md`](test-plan.md)، [`deployment-and-ci-cd.md`](deployment-and-ci-cd.md) |
 
 ---
 

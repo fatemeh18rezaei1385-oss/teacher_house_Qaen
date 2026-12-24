@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تنظیمات قیمت‌ها — خانه معلم</title>
+<style>
+  @font-face { font-family: 'Vazir'; src: url('fonts/Vazir.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+  :root {
+    --dark: #003322; --emerald: #00c9a1; --dark2: #001f19;
+    --cream: #f8f5f0; --white: #ffffff; --text: #1f2b26;
+    --text-dim: #6b7a70; --border: #dde3e0; --error: #b22d00;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font-family: 'Vazir', system-ui, sans-serif; direction: rtl; color: var(--text); background: var(--cream); }
+
+  .topbar { background: linear-gradient(180deg, var(--dark) 0%, var(--dark2) 100%); color: var(--white); padding: 1rem 1.5rem; }
+  .topbar-inner { max-width: 1000px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: .7rem; }
+  .brand svg { width: 42px; height: 42px; flex: 0 0 auto; }
+  .brand-title { font-size: 1.05rem; font-weight: 800; }
+  .brand-sub { font-size: .78rem; color: #b8c9c4; margin-top: .15rem; }
+  .btn-back {
+    display: inline-block; text-decoration: none; color: var(--white);
+    border: 1px solid rgba(255,255,255,.35); border-radius: 10px;
+    padding: .55rem 1.1rem; font-size: .85rem; font-weight: 700;
+  }
+  .btn-back:hover { background: rgba(255,255,255,.12); }
+  .btn-back:focus-visible { outline: 2.5px solid var(--emerald); outline-offset: 2px; }
+
+  main { max-width: 1000px; margin: 0 auto; padding: 1.8rem 1.5rem 3rem; }
+  h1 { font-size: 1.35rem; margin: 0 0 .4rem; font-weight: 800; color: var(--dark); }
+  .page-sub { margin: 0 0 1.2rem; font-size: .85rem; color: var(--text-dim); }
+
+  .success {
+    background: rgba(0, 201, 161, .14); border: 1px solid rgba(0, 201, 161, .45);
+    color: #0a7a5d; border-radius: 12px; padding: .7rem 1rem; font-size: .88rem; font-weight: 700;
+    margin-bottom: 1rem;
+  }
+  .success[hidden] { display: none; }
+
+  .card { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem; margin-bottom: 1rem; }
+  .card h2 { font-size: 1rem; margin: 0 0 .9rem; font-weight: 800; color: var(--dark); }
+  .card-sub { font-size: .75rem; color: var(--text-dim); font-weight: 400; }
+
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  thead th { text-align: right; font-size: .74rem; color: var(--text-dim); font-weight: 700; padding: .5rem .4rem; border-bottom: 1px solid var(--border); }
+  tbody td { padding: .45rem .4rem; border-bottom: 1px solid #f0f3f1; }
+  tbody tr:last-child td { border-bottom: none; }
+  td.name-cell { font-weight: 700; color: var(--text); white-space: nowrap; }
+  .vip-tag { font-size: .68rem; background: rgba(0, 201, 161, .16); color: #0a7a5d; border-radius: 999px; padding: .1rem .4rem; margin-right: .3rem; font-weight: 700; }
+
+  input[type="text"], input[type="number"] {
+    width: 100%; max-width: 170px; padding: .5rem .6rem;
+    border: 1px solid var(--border); border-radius: 9px;
+    font-family: inherit; font-size: .85rem; color: var(--text); background: var(--white);
+    text-align: right;
+  }
+  input:focus { outline: none; border-color: var(--emerald); box-shadow: 0 0 0 2.5px rgba(0, 201, 161, .18); }
+
+  .hall-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+  .field label { display: block; font-size: .78rem; font-weight: 600; color: var(--text-dim); margin-bottom: .3rem; }
+  .field .hint { font-size: .7rem; color: var(--text-dim); }
+  .hall-grid input { max-width: 100%; }
+
+  .save-bar { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin-top: 1rem; }
+  .btn-save {
+    background: var(--emerald); color: var(--text); border: none; border-radius: 12px;
+    padding: .85rem 1.8rem; font-family: inherit; font-size: .95rem; font-weight: 800; cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0, 179, 138, .25);
+  }
+  .btn-save:hover { filter: brightness(.96); }
+  .btn-save:focus-visible { outline: 2.5px solid var(--dark); outline-offset: 2px; }
+  .msg { font-size: .8rem; color: var(--error); min-height: 1.2em; }
+
+  @media (max-width: 620px) {
+    .hall-grid { grid-template-columns: 1fr; }
+    table { min-width: 520px; }
+    .table-wrap { overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="12" y="14" width="96" height="92" rx="22" fill="#00261a" stroke="#1a3c35" stroke-width="2"/>
+        <path d="M24 58L60 30L96 58" stroke="#00c9a1" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="38" y="58" width="44" height="38" rx="4" fill="#e8f2f1"/>
+        <rect x="54" y="72" width="12" height="24" fill="#003322"/>
+        <path d="M48 54h24" stroke="#00c9a1" stroke-width="3"/>
+      </svg>
+      <div>
+        <div class="brand-title">خانه معلم</div>
+        <div class="brand-sub">تنظیمات قیمت‌ها</div>
+      </div>
+    </div>
+    <a class="btn-back" href="dashboard.html">بازگشت به داشبورد</a>
+  </div>
+</header>
+
+<main>
+  <h1>تنظیمات قیمت‌ها</h1>
+  <p class="page-sub">قیمت‌ها را عوض کن و ذخیره بزن. همه صفحه‌ها از این عددها استفاده می‌کنند.</p>
+
+  <div class="success" id="successMsg" role="status" hidden>تنظیمات با موفقیت ذخیره شد</div>
+
+  <section class="card" aria-labelledby="suitesTitle">
+    <h2 id="suitesTitle">قیمت سوئیت‌ها <span class="card-sub">(تومان)</span></h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>سوئیت</th><th>قیمت آزاد</th><th>قیمت فرهنگی</th></tr>
+        </thead>
+        <tbody id="suiteBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="foodsTitle">
+    <h2 id="foodsTitle">قیمت غذاها <span class="card-sub">(تومان)</span></h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>غذا</th><th>قیمت</th></tr>
+        </thead>
+        <tbody id="foodBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="hallTitle">
+    <h2 id="hallTitle">قیمت مراسم</h2>
+    <div class="hall-grid">
+      <div class="field">
+        <label for="ceremonyHourly">هر ساعت مراسم شادی/عزا <span class="hint">(تومان)</span></label>
+        <input id="ceremonyHourly" type="text" inputmode="numeric" data-money />
+      </div>
+      <div class="field">
+        <label for="meetingHourly">هر ساعت جلسه اداری <span class="hint">(تومان)</span></label>
+        <input id="meetingHourly" type="text" inputmode="numeric" data-money />
+      </div>
+      <div class="field">
+        <label for="cateringWithFood">پذیرایی با غذا، هر نفر <span class="hint">(تومان)</span></label>
+        <input id="cateringWithFood" type="text" inputmode="numeric" data-money />
+      </div>
+      <div class="field">
+        <label for="cateringWithoutFood">پذیرایی بدون غذا، هر نفر <span class="hint">(تومان)</span></label>
+        <input id="cateringWithoutFood" type="text" inputmode="numeric" data-money />
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="drinksTitle">
+    <h2 id="drinksTitle">قیمت نوشیدنی‌ها <span class="card-sub">(تومان)</span></h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>نوشیدنی</th><th>قیمت</th></tr>
+        </thead>
+        <tbody id="drinkBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="save-bar">
+    <button type="button" class="btn-save" id="saveBtn">ذخیره تغییرات</button>
+    <div class="msg" id="formMsg" role="alert" aria-live="polite"></div>
+  </div>
+</main>
+
+<script src="app.js"></script>
+<script src="settings.js"></script>
+</body>
+</html>

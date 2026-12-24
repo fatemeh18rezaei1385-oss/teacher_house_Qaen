@@ -117,7 +117,7 @@
 │   ├── scripts/
 │   └── schema.sql
 ├── docs/
-├── frontend/ (یا standalone/ در مسیر farhangian2_mogtamah/agentic-scheduling-blueprint/standalone/)
+├── standalone/
 ├── tests/
 ├── .env.example
 └── AGENTS.md

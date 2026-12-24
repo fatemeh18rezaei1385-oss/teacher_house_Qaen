@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>صدور فاکتور — خانه معلم</title>
+<style>
+  @font-face { font-family: 'Vazir'; src: url('fonts/Vazir.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+  :root {
+    --dark: #003322; --emerald: #00c9a1; --dark2: #001f19;
+    --cream: #f8f5f0; --white: #ffffff; --text: #1f2b26;
+    --text-dim: #6b7a70; --border: #dde3e0; --error: #b22d00;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font-family: 'Vazir', system-ui, sans-serif; direction: rtl; color: var(--text); background: var(--cream); }
+
+  .topbar { background: linear-gradient(180deg, var(--dark) 0%, var(--dark2) 100%); color: var(--white); padding: 1rem 1.5rem; }
+  .topbar-inner { max-width: 1000px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: .7rem; }
+  .brand svg { width: 42px; height: 42px; flex: 0 0 auto; }
+  .brand-title { font-size: 1.05rem; font-weight: 800; }
+  .brand-sub { font-size: .78rem; color: #b8c9c4; margin-top: .15rem; }
+  .btn-back {
+    display: inline-block; text-decoration: none; color: var(--white);
+    border: 1px solid rgba(255,255,255,.35); border-radius: 10px;
+    padding: .55rem 1.1rem; font-size: .85rem; font-weight: 700;
+  }
+  .btn-back:hover { background: rgba(255,255,255,.12); }
+  .btn-back:focus-visible { outline: 2.5px solid var(--emerald); outline-offset: 2px; }
+
+  main { max-width: 1000px; margin: 0 auto; padding: 1.8rem 1.5rem 3rem; }
+  h1 { font-size: 1.35rem; margin: 0 0 1rem; font-weight: 800; color: var(--dark); }
+
+  .search-panel { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 1.2rem; margin-bottom: 1.2rem; }
+  .search-row { display: flex; gap: .6rem; flex-wrap: wrap; }
+  .search-row input {
+    flex: 1; min-width: 220px; padding: .85rem 1rem;
+    border: 1px solid var(--border); border-radius: 12px;
+    font-family: inherit; font-size: .95rem; color: var(--text); background: var(--white);
+  }
+  .search-row input:focus { outline: none; border-color: var(--emerald); box-shadow: 0 0 0 2.5px rgba(0, 201, 161, .18); }
+  .btn-search {
+    background: var(--emerald); color: var(--text); border: none; border-radius: 12px;
+    padding: .85rem 1.8rem; font-family: inherit; font-size: .95rem; font-weight: 800; cursor: pointer;
+  }
+  .btn-search:hover { filter: brightness(.96); }
+  .btn-search:focus-visible { outline: 2.5px solid var(--dark); outline-offset: 2px; }
+  .search-msg { min-height: 1.2em; font-size: .82rem; color: var(--text-dim); margin-top: .7rem; }
+
+  .results { margin-bottom: 1.2rem; }
+  .results h2 { font-size: .95rem; margin: 0 0 .6rem; font-weight: 800; color: var(--dark); }
+  .result-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+  .result-btn {
+    width: 100%; text-align: right; background: var(--white);
+    border: 1px solid var(--border); border-radius: 12px; padding: .7rem .9rem;
+    font-family: inherit; font-size: .86rem; color: var(--text); cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap;
+  }
+  .result-btn:hover { border-color: var(--emerald); }
+  .result-btn:focus-visible { outline: 2.5px solid var(--emerald); outline-offset: 2px; }
+  .result-btn .r-name { font-weight: 800; color: var(--dark); }
+  .result-btn .r-meta { color: var(--text-dim); font-size: .78rem; }
+  .result-btn .r-total { font-weight: 800; color: #0a7a5d; }
+
+  /* فاکتور */
+  .invoice-card {
+    background: var(--white); border: 1px solid var(--border); border-radius: 16px;
+    padding: 1.6rem; box-shadow: 0 10px 30px rgba(0, 35, 20, .07);
+  }
+  .invoice-card[hidden] { display: none; }
+
+  .inv-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; border-bottom: 2px solid var(--dark); padding-bottom: 1rem; margin-bottom: 1rem; }
+  .inv-brand { display: flex; align-items: center; gap: .7rem; }
+  .inv-brand svg { width: 52px; height: 52px; }
+  .inv-brand h2 { margin: 0; font-size: 1.2rem; font-weight: 800; color: var(--dark); }
+  .inv-brand span { font-size: .75rem; color: var(--text-dim); }
+  .inv-meta { text-align: left; font-size: .8rem; color: var(--text-dim); line-height: 1.9; }
+  .inv-meta b { color: var(--text); }
+
+  .inv-customer { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; font-size: .85rem; }
+  .inv-customer div { line-height: 2; }
+  .inv-customer .label { color: var(--text-dim); font-size: .78rem; }
+  .badge-cultural { display: inline-block; background: rgba(0, 201, 161, .16); color: #0a7a5d; border-radius: 999px; padding: .15rem .6rem; font-size: .72rem; font-weight: 700; }
+  .badge-settled { display: inline-block; background: #eef1ef; color: var(--text-dim); border-radius: 999px; padding: .15rem .6rem; font-size: .72rem; font-weight: 700; }
+
+  table.items { width: 100%; border-collapse: collapse; font-size: .82rem; margin-bottom: 1rem; }
+  table.items th {
+    background: #f2f5f3; color: var(--text-dim); font-size: .74rem; font-weight: 700;
+    padding: .6rem .5rem; text-align: right; border-bottom: 1px solid var(--border);
+  }
+  table.items td { padding: .6rem .5rem; border-bottom: 1px solid #eef1ef; vertical-align: top; }
+  table.items td.num { white-space: nowrap; }
+  .item-kind { display: inline-block; font-size: .68rem; font-weight: 700; border-radius: 999px; padding: .1rem .45rem; margin-left: .3rem; }
+  .kind-suite { background: rgba(0, 201, 161, .16); color: #0a7a5d; }
+  .kind-food { background: #fdf1dc; color: #8a5a00; }
+  .kind-hall { background: #e8f0ff; color: #2a4f8a; }
+  .kind-drink { background: #f1e9ff; color: #5a3ba8; }
+  .item-sub { font-size: .72rem; color: var(--text-dim); margin-top: .2rem; }
+
+  .inv-summary { display: flex; justify-content: flex-end; }
+  .summary-box { width: 100%; max-width: 360px; font-size: .87rem; }
+  .summary-row { display: flex; justify-content: space-between; gap: 1rem; padding: .35rem 0; color: var(--text-dim); }
+  .summary-row b { color: var(--text); font-weight: 700; }
+  .summary-total {
+    display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+    margin-top: .5rem; padding-top: .6rem; border-top: 2px solid var(--dark);
+    font-weight: 800; color: var(--dark);
+  }
+  .summary-total .amount { font-size: 1.4rem; font-weight: 800; color: #0a7a5d; }
+
+  .inv-footer { margin-top: 1.2rem; padding-top: .8rem; border-top: 1px dashed var(--border); font-size: .72rem; color: var(--text-dim); text-align: center; line-height: 1.9; }
+
+  .invoice-actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .btn-print {
+    background: var(--dark); color: var(--white); border: none; border-radius: 12px;
+    padding: .75rem 1.6rem; font-family: inherit; font-size: .92rem; font-weight: 800; cursor: pointer;
+  }
+  .btn-print:hover { filter: brightness(1.1); }
+  .invoice-actions button:focus-visible, .btn-pay-confirm:focus-visible { outline: 2.5px solid var(--emerald); outline-offset: 2px; }
+  .btn-settle-full:disabled { opacity: .55; cursor: default; box-shadow: none; }
+
+  /* انتخاب روش پرداخت */
+  .pay-section {
+    margin-top: 1.2rem; background: var(--white); border: 1px solid var(--border);
+    border-radius: 16px; padding: 1.2rem;
+  }
+  .pay-section[hidden] { display: none; }
+  .pay-section h3 { font-size: 1rem; margin: 0 0 .8rem; font-weight: 800; color: var(--dark); }
+  .pay-methods { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; }
+  .pay-method {
+    background: var(--white); border: 1.5px solid var(--border); border-radius: 12px;
+    padding: .9rem .6rem; font-family: inherit; font-size: .85rem; font-weight: 800;
+    color: var(--text); cursor: pointer; line-height: 1.8;
+  }
+  .pay-method:hover { border-color: var(--emerald); background: #f4fbf8; }
+  .pay-method.is-active { border-color: var(--emerald); background: #e6faf3; box-shadow: 0 0 0 3px rgba(0, 201, 161, .16); }
+  .pay-method:disabled { opacity: .5; cursor: default; }
+  .pay-method:focus-visible { outline: 2.5px solid var(--dark); outline-offset: 2px; }
+
+  .pay-panel { margin-top: .9rem; border: 1px dashed var(--border); border-radius: 12px; padding: .9rem; }
+  .pay-panel[hidden] { display: none; }
+  .pay-note { margin: 0 0 .8rem; font-size: .85rem; color: var(--text-dim); line-height: 1.9; }
+  .pay-note b { color: var(--dark); }
+  .pay-note-field { margin-bottom: .8rem; }
+  .pay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin-bottom: .8rem; }
+  .pay-field { display: flex; flex-direction: column; gap: .3rem; }
+  .pay-field label { font-size: .76rem; font-weight: 700; color: var(--text-dim); }
+  .pay-field input {
+    width: 100%; padding: .65rem .7rem; border: 1px solid var(--border); border-radius: 10px;
+    font-family: inherit; font-size: .88rem; color: var(--text); background: var(--white);
+  }
+  .pay-field input:focus { outline: none; border-color: var(--emerald); box-shadow: 0 0 0 2.5px rgba(0, 201, 161, .18); }
+  .pay-date-row { display: flex; gap: .4rem; }
+  .pay-date-row input { text-align: center; }
+  .pay-date-row button {
+    border: 1px solid var(--border); background: var(--white); border-radius: 10px;
+    padding: 0 .7rem; cursor: pointer; font-size: 1rem; color: var(--text-dim);
+  }
+  .pay-date-row button:hover { border-color: var(--emerald); color: #0a7a5d; }
+  .btn-pay-confirm {
+    background: var(--emerald); color: var(--dark); border: none; border-radius: 11px;
+    padding: .85rem 1.8rem; font-family: inherit; font-size: .95rem; font-weight: 800; cursor: pointer;
+  }
+  .btn-pay-confirm:hover { filter: brightness(.96); }
+  .btn-pay-confirm:focus-visible { outline: 2.5px solid var(--dark); outline-offset: 2px; }
+  .gateway-msg { font-size: .88rem; font-weight: 700; color: #8a5a00; }
+  .gateway-msg.ok { color: #0a6b4f; }
+  .pay-error { min-height: 1.2em; font-size: .78rem; color: var(--error); margin-top: .45rem; }
+  .success-msg { color: #0a7a5d; font-weight: 700; background: rgba(0, 201, 161, .12); border: 1px solid rgba(0, 201, 161, .4); border-radius: 10px; padding: .6rem .8rem; }
+  .no-print[hidden] { display: none; }
+
+  /* فقط در چاپ: رسید رسمی روی یک برگه A4 */
+  @media print {
+    @page { size: A4 portrait; margin: 14mm 12mm; }
+
+    /* رنگ‌ها و پس‌زمینه‌ها در چاپ حفظ شوند */
+    html, body { background: #fff !important; color: #000 !important; margin: 0; padding: 0; }
+    *, *::before, *::after {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      color-adjust: exact !important;
+    }
+
+    /* تمام رابط کاربری سایت پنهان شود */
+    .topbar, .btn-back, .search-panel, .results, #pageTitle,
+    .invoice-actions, .btn-print, .pay-section, .btn-pay-confirm,
+    .no-print, #kmToast, .km-toast, .toast,
+    .search-msg, h1 { display: none !important; }
+
+    /* فقط باکس فاکتور نمایش داده شود */
+    main { max-width: none; width: 100%; margin: 0 !important; padding: 0 !important; }
+    .invoice-card {
+      display: block !important;
+      border: 1.5px solid #000 !important; border-radius: 0 !important;
+      box-shadow: none !important; padding: 10mm 9mm !important;
+      margin: 0 auto; width: 100%; max-width: 186mm;
+      background: #fff !important;
+    }
+
+    /* سرویس‌ها و خلاصه در وسط صفحه نشکنند */
+    .inv-top, .inv-customer, .inv-summary, .inv-footer, .summary-box { page-break-inside: avoid; break-inside: avoid; }
+    table.items { page-break-inside: auto; break-inside: auto; }
+    table.items tr { page-break-inside: avoid; break-inside: avoid; }
+    thead { display: table-header-group; }
+
+    /* تنظیم فونت و اندازه‌ها برای جا شدن در A4 */
+    body { font-size: 10.5pt; line-height: 1.6; }
+    .inv-brand h2 { font-size: 15pt; }
+    .inv-brand span, .inv-meta, .inv-customer { font-size: 9pt; }
+    .inv-brand svg { width: 15mm; height: 15mm; }
+    table.items { font-size: 9pt; }
+    table.items th { font-size: 8.5pt; padding: 2mm 2mm; }
+    table.items td { padding: 2mm 2mm; }
+    .item-sub, .inv-footer { font-size: 8pt; }
+    .summary-box { max-width: 95mm; font-size: 9.5pt; }
+    .summary-total .amount { font-size: 13pt; }
+
+    /* نگه داشتن رنگ هدرها و بج‌ها */
+    .inv-top, .summary-total { border-color: #000 !important; }
+    .inv-brand h2, .summary-total, .summary-total .amount { color: #003322 !important; }
+    .inv-meta, .inv-footer, .inv-customer .label, .item-sub { color: #333 !important; }
+    table.items th { background: #eef1ef !important; color: #003322 !important; border-bottom: 1px solid #000 !important; }
+    table.items td { border-bottom: 1px solid #c9d1cc !important; }
+    .summary-total { border-top: 2px solid #000 !important; }
+    .badge-cultural { background: rgba(0, 201, 161, .18) !important; color: #0a5c46 !important; }
+    .badge-settled { background: #eef1ef !important; color: #333 !important; }
+    .kind-suite { background: rgba(0, 201, 161, .18) !important; color: #0a5c46 !important; }
+    .kind-food { background: #fdf1dc !important; color: #8a5a00 !important; }
+    .kind-hall { background: #e8f0ff !important; color: #2a4f8a !important; }
+    .kind-drink { background: #f1e9ff !important; color: #5a3ba8 !important; }
+    .inv-footer { border-top: 1px dashed #999 !important; }
+  }
+</style>
+<link rel="stylesheet" href="jalali-picker.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="12" y="14" width="96" height="92" rx="22" fill="#00261a" stroke="#1a3c35" stroke-width="2"/>
+        <path d="M24 58L60 30L96 58" stroke="#00c9a1" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="38" y="58" width="44" height="38" rx="4" fill="#e8f2f1"/>
+        <rect x="54" y="72" width="12" height="24" fill="#003322"/>
+        <path d="M48 54h24" stroke="#00c9a1" stroke-width="3"/>
+      </svg>
+      <div>
+        <div class="brand-title">خانه معلم</div>
+        <div class="brand-sub">صدور فاکتور</div>
+      </div>
+    </div>
+    <a class="btn-back" href="dashboard.html">بازگشت به داشبورد</a>
+  </div>
+</header>
+
+<main>
+  <h1 id="pageTitle">صدور فاکتور</h1>
+
+  <section class="search-panel" aria-label="جستجوی مشتری">
+    <form id="searchForm" class="search-row" novalidate>
+      <input id="searchInput" type="text" placeholder="جستجوی مشتری (نام یا شماره تماس)" autocomplete="off" />
+      <button type="submit" class="btn-search">جستجو</button>
+    </form>
+    <div class="search-msg" id="searchMsg" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="results" id="resultsSection" hidden aria-labelledby="resultsTitle">
+    <h2 id="resultsTitle">چند مشتری پیدا شد؛ یکی را انتخاب کن</h2>
+    <ul class="result-list" id="resultList"></ul>
+  </section>
+
+  <div class="invoice-actions" id="invoiceActions" hidden>
+    <button type="button" class="btn-print" id="printBtn">🖨️ پرینت فاکتور</button>
+  </div>
+
+  <article class="invoice-card" id="invoiceCard" hidden aria-label="فاکتور">
+    <div class="inv-top">
+      <div class="inv-brand">
+        <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="12" y="14" width="96" height="92" rx="22" fill="#003322" stroke="#1a3c35" stroke-width="2"/>
+          <path d="M24 58L60 30L96 58" stroke="#00c9a1" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="38" y="58" width="44" height="38" rx="4" fill="#e8f2f1"/>
+          <rect x="54" y="72" width="12" height="24" fill="#003322"/>
+          <path d="M48 54h24" stroke="#00c9a1" stroke-width="3"/>
+        </svg>
+        <div>
+          <h2>خانه معلم</h2>
+          <span>فاکتور خدمات</span>
+        </div>
+      </div>
+      <div class="inv-meta">
+        <div>شماره فاکتور: <b id="invNumber">—</b></div>
+        <div>تاریخ صدور: <b id="invDate">—</b></div>
+      </div>
+    </div>
+
+    <div class="inv-customer">
+      <div>
+        <div class="label">مشتری</div>
+        <div><b id="invCustomerName">—</b></div>
+        <div class="label">شماره تماس</div>
+        <div><b id="invCustomerPhone">—</b></div>
+      </div>
+      <div>
+        <div id="invCulturalWrap" hidden><span class="badge-cultural">فرهنگی</span></div>
+        <div id="invStatusWrap" hidden><span class="badge-settled">تسویه‌شده</span></div>
+      </div>
+    </div>
+
+    <table class="items">
+      <thead>
+        <tr>
+          <th>شرح خدمات</th>
+          <th>تعداد/مدت</th>
+          <th>قیمت واحد</th>
+          <th>تخفیف</th>
+          <th>مبلغ کل</th>
+        </tr>
+      </thead>
+      <tbody id="itemsBody"></tbody>
+    </table>
+
+    <div class="inv-summary">
+      <div class="summary-box">
+        <div class="summary-row"><span>جمع کل مبلغ پایه</span><b id="sumBase">۰ تومان</b></div>
+        <div class="summary-row"><span>مجموع تخفیف‌ها</span><b id="sumDiscount">۰ تومان</b></div>
+        <div class="summary-total"><span>مبلغ نهایی قابل پرداخت</span><span class="amount" id="sumTotal">۰ تومان</span></div>
+      </div>
+    </div>
+
+    <div class="inv-footer">
+      این فاکتور بر اساس سوابق ثبت‌شده در سامانه خانه معلم صادر شده است.<br>
+      قیمت‌ها به تومان است.
+    </div>
+  </article>
+
+  <section class="pay-section no-print" id="paySection" hidden aria-labelledby="payTitle">
+    <h3 id="payTitle">انتخاب روش پرداخت</h3>
+    <div class="pay-methods" role="group" aria-label="روش پرداخت">
+      <button type="button" class="pay-method" data-method="نقدی">💵 پرداخت نقدی</button>
+      <button type="button" class="pay-method" data-method="کارت به کارت">💳 کارت به کارت</button>
+      <button type="button" class="pay-method" data-method="چک">🧾 صدور چک</button>
+      <button type="button" class="pay-method" data-method="درگاه">🌐 درگاه پرداخت آنلاین</button>
+    </div>
+
+    <div class="pay-panel" id="paySimplePanel" hidden>
+      <p class="pay-note" id="paySimpleNote"></p>
+      <div class="pay-field pay-note-field">
+        <label for="payNote">توضیحات (اختیاری)</label>
+        <input id="payNote" type="text" autocomplete="off" placeholder="مثلاً به کارت بانک رفاه خانم…" />
+      </div>
+      <button type="button" class="btn-pay-confirm" id="confirmSimple">تأیید و تسویه کامل</button>
+    </div>
+
+    <div class="pay-panel" id="payCheckPanel" hidden>
+      <div class="pay-grid">
+        <div class="pay-field">
+          <label for="checkNumber">شماره چک</label>
+          <input id="checkNumber" type="text" inputmode="numeric" autocomplete="off" placeholder="مثلاً ۱۲۳۴۵۶" />
+        </div>
+        <div class="pay-field">
+          <label for="checkBank">نام بانک</label>
+          <input id="checkBank" type="text" autocomplete="off" placeholder="مثلاً بانک ملی" />
+        </div>
+        <div class="pay-field">
+          <label for="checkDueDate">تاریخ سررسید چک (شمسی)</label>
+          <div class="pay-date-row">
+            <input id="checkDueDate" type="text" inputmode="numeric" data-date="jalali" autocomplete="off" placeholder="۱۴۰۵/۱۰/۰۵" />
+            <button type="button" id="checkDueBtn" aria-label="باز کردن تقویم">📅</button>
+          </div>
+        </div>
+        <div class="pay-field">
+          <label for="checkAmount">مبلغ چک</label>
+          <input id="checkAmount" type="text" inputmode="numeric" data-money autocomplete="off" />
+        </div>
+      </div>
+      <button type="button" class="btn-pay-confirm" id="confirmCheck">ثبت چک و تسویه</button>
+      <div class="pay-error" id="checkError" role="alert" aria-live="polite"></div>
+    </div>
+
+    <div class="pay-panel" id="payGatewayPanel" hidden>
+      <p class="gateway-msg" id="gatewayMsg"></p>
+      <button type="button" class="btn-pay-confirm" id="confirmGateway" hidden>تأیید و تسویه کامل</button>
+    </div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+<script src="jalali-picker.js"></script>
+<script src="invoice.js"></script>
+</body>
+</html>
