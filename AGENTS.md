@@ -115,6 +115,7 @@
 │   ├── middleware/
 │   ├── utils/
 │   ├── scripts/
+│   ├── demo/          # حالت Demo درون‌حافظه (فقط محیط development)
 │   └── schema.sql
 ├── docs/
 ├── standalone/
@@ -165,6 +166,14 @@
   ```bash
   npm run lint && npm run build
   ```
+
+### حالت Demo (صرفاً برای توسعه محلی)
+
+- ماژول‌های `backend/demo/demoStore.js` و `backend/demo/demoRouter.js` تنها برای بررسی و توسعه محلی بدون PostgreSQL ایجاد شده‌اند.
+- **محدودیت محیطی:** این حالت **فقط و فقط** زمانی فعال می‌شود که `NODE_ENV=development` باشد و `DATABASE_URL` تنظیم نشده یا PostgreSQL در دسترس نباشد. در `NODE_ENV=production` اکیداً غیرفعال است.
+- **احراز هویت و امنیت:** هیچ رمز عبوری در کد هاردکد نمی‌شود (`DEV_FALLBACK_ADMIN_USERNAME` و `DEV_FALLBACK_ADMIN_PASSWORD` صرفاً از `.env` خوانده می‌شوند). تمام مسیرهای Demo از `requireAuth` (JWT) و `requireRole(...)` (RBAC) عبور می‌کنند.
+- **ایزوله‌سازی داده:** داده‌های Demo فقط در حافظه موقت سرور نگهداری می‌شوند، با ری‌استارت پاک می‌شوند و پس از اتصال PostgreSQL به‌صورت خودکار غیرفعال می‌گردند (هیچ انتقال داده‌ای به PostgreSQL انجام نمی‌شود).
+- **ممنوعیت استفاده به‌جای پایگاه داده:** هیچ منطق تجاری جدید نباید به `demoStore.js` متکی شود؛ مرجع اصلی همواره کنترلرها و سرویس‌های PostgreSQL است.
 
 ---
 

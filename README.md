@@ -60,3 +60,35 @@ npm start
 سپس آدرس `http://localhost:3000` را در مرورگر باز کنید.
 
 > **یادداشت:** پروتوتایپ فعلی در مسیر `standalone/` بدون تغییر ظاهری حفظ شده است و داده‌ها را به‌صورت موقت در `localStorage` مرورگر نگهداری می‌کند. برای پیاده‌سازی نسخه تولید، مطابق [`DATABASE-DESIGN.md`](DATABASE-DESIGN.md)، [`docs/API-DOCUMENTATION.md`](docs/API-DOCUMENTATION.md) و [`docs/deployment-and-ci-cd.md`](docs/deployment-and-ci-cd.md) به PostgreSQL و بک‌اند احرازهویت‌شده (JWT + `bcrypt`) متصل خواهد شد.
+
+---
+
+## حالت Demo (اجرای محلی بدون PostgreSQL)
+
+برای مشاهده داشبورد و تست تمام بخش‌های API بدون نصب PostgreSQL، سرور به‌صورت خودکار در حالت **Demo** اجرا می‌شود مشروط بر اینکه:
+
+1. `NODE_ENV=development` تنظیم شده باشد (در `production` به‌طور کامل غیرفعال است).
+2. `DATABASE_URL` تنظیم نشده باشد یا اتصال به PostgreSQL برقرار نشود.
+
+### نحوه فعال‌سازی و ورود
+
+در فایل `.env` ریشه پروژه مقادیر زیر را (بدون commit کردن رمز واقعی) تنظیم کنید:
+
+```env
+NODE_ENV=development
+DEV_FALLBACK_ADMIN_USERNAME=your_demo_user
+DEV_FALLBACK_ADMIN_PASSWORD=your_strong_demo_password
+```
+
+سپس سرور را اجرا کنید:
+
+```bash
+npm run dev
+```
+
+- وضعیت سلامت `GET /api/health` در این حالت فیلد `"mode": "demo"` را برمی‌گرداند و پاسخ‌های API هدر `X-Demo-Mode: true` دارند.
+- تمام گروه‌های API (۱۳ سوئیت، رزروها، ۴ غذای نمونه، ۲ نوشیدنی، مراسم، هزینه‌ها، انبار، فاکتورها، گزارش‌ها و تنظیمات) با داده‌های نمونه در حافظه (`in-memory`) و پشتیبانی کامل از `POST` / `PUT` / `DELETE` فعال هستند.
+- با راه‌اندازی مجدد سرور، داده‌های Demo به حالت اولیه بازمی‌گردند.
+- احراز هویت JWT و بررسی نقش‌ها (RBAC) در حالت Demo هم کاملاً فعال است.
+- به محض تنظیم `DATABASE_URL` معتبر و برقراری اتصال به PostgreSQL، حالت Demo **به‌صورت خودکار غیرفعال** می‌شود و هیچ داده‌ای از حافظه Demo به پایگاه داده واقعی منتقل نمی‌شود.
+
