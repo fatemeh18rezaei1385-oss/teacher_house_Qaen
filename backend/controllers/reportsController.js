@@ -68,7 +68,7 @@ export async function getMonthlyReport(req, res, next) {
 
 /**
  * DELETE /api/reports/daily/:date
- * حذف نرم گزارش (فاکتورهای تسویه‌شده) یک روز خاص — فقط ADMIN
+ * حذف نرم گزارش روزانه (فاکتورهای تسویه‌شده و هزینه‌های همان روز) تا سود خالص صفر شود — فقط ADMIN
  */
 export async function deleteDailyReport(req, res, next) {
   try {
@@ -84,10 +84,10 @@ export async function deleteDailyReport(req, res, next) {
     const reason =
       typeof req.body?.reason === 'string' && req.body.reason.trim().length > 0
         ? req.body.reason.trim().slice(0, 500)
-        : 'حذف گزارش روزانه توسط مدیر';
+        : 'پاک کردن گزارش و سود خالص روزانه توسط مدیر';
 
     const summary = await withTransaction(async (client) => {
-      const { rows: statsRows } = await client.query(
+      const { rows: invoiceStatsRows } = await client.query(
         `SELECT
            COUNT(*)::int AS removed_count,
            COALESCE(SUM(total_amount), 0) AS removed_revenue
@@ -98,47 +98,73 @@ export async function deleteDailyReport(req, res, next) {
         [targetDate.jalali]
       );
 
-      const removedCount = Number(statsRows[0]?.removed_count || 0);
-      const removedRevenue = Number(statsRows[0]?.removed_revenue || 0);
-
-      if (removedCount === 0) {
-        throw new AppError('گزارش تسویه‌شده‌ای برای این تاریخ یافت نشد.', 404, 'NOT_FOUND');
-      }
-
-      await client.query(
-        `UPDATE invoices
-         SET deleted_at = NOW()
-         WHERE status = 'paid'
-           AND deleted_at IS NULL
-           AND issued_date_jalali = $1`,
+      const { rows: costStatsRows } = await client.query(
+        `SELECT
+           COUNT(*)::int AS removed_count,
+           COALESCE(SUM(amount), 0) AS removed_costs
+         FROM costs
+         WHERE deleted_at IS NULL
+           AND cost_date_jalali = $1`,
         [targetDate.jalali]
       );
+
+      const removedCount = Number(invoiceStatsRows[0]?.removed_count || 0);
+      const removedRevenue = Number(invoiceStatsRows[0]?.removed_revenue || 0);
+      const removedCostsCount = Number(costStatsRows[0]?.removed_count || 0);
+      const removedCostsAmount = Number(costStatsRows[0]?.removed_costs || 0);
+
+      if (removedCount > 0) {
+        await client.query(
+          `UPDATE invoices
+           SET deleted_at = NOW()
+           WHERE status = 'paid'
+             AND deleted_at IS NULL
+             AND issued_date_jalali = $1`,
+          [targetDate.jalali]
+        );
+      }
+
+      if (removedCostsCount > 0) {
+        await client.query(
+          `UPDATE costs
+           SET deleted_at = NOW()
+           WHERE deleted_at IS NULL
+             AND cost_date_jalali = $1`,
+          [targetDate.jalali]
+        );
+      }
 
       await recordAuditLog({
         client,
         req,
         actorUserId: req.user.id,
         action: 'REPORT_DAILY_DELETED',
-        entityType: 'invoices',
+        entityType: 'reports',
         entityId: targetDate.jalali,
         beforeJson: {
           date: targetDate.jalali,
-          count: removedCount,
+          invoice_count: removedCount,
           revenue: removedRevenue,
+          cost_count: removedCostsCount,
+          costs: removedCostsAmount,
+          net_profit: removedRevenue - removedCostsAmount,
         },
         afterJson: {
           soft_deleted: true,
+          net_profit: 0,
           reason,
         },
       });
 
-      return { removedCount, removedRevenue };
+      return { removedCount, removedRevenue, removedCostsCount, removedCostsAmount };
     });
 
     return res.status(200).json({
       date: targetDate.jalali,
       archived_removed_count: summary.removedCount,
-      message: 'گزارش روز مورد نظر با موفقیت حذف نرم شد.',
+      archived_removed_costs_count: summary.removedCostsCount,
+      net_profit: 0,
+      message: 'گزارش و سود خالص روز مورد نظر با موفقیت صفر شد.',
     });
   } catch (err) {
     return next(err);

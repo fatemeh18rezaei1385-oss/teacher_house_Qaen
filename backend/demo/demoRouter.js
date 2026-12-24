@@ -1300,16 +1300,22 @@ router.get('/reports/monthly', requireRole('ADMIN'), (req, res, next) => {
 router.delete('/reports/daily/:date', requireRole('ADMIN'), (req, res, next) => {
   const parsed = parseReservationDate(req.params.date);
   if (!parsed) return next(new AppError('تاریخ نامعتبر است.', 400, 'VALIDATION_ERROR'));
-  const targets = getDemoStore().invoices.filter((i) => !i.deleted_at && i.payment_date === parsed.jalali);
-  if (targets.length === 0) return next(new AppError('گزارشی برای این تاریخ یافت نشد.', 404, 'NOT_FOUND'));
+  const store = getDemoStore();
+  const invoiceTargets = store.invoices.filter((i) => !i.deleted_at && i.payment_date === parsed.jalali);
+  const costTargets = store.costs.filter((c) => !c.deleted_at && c.cost_date === parsed.jalali);
   const nowIso = new Date().toISOString();
-  targets.forEach((i) => {
+  invoiceTargets.forEach((i) => {
     i.deleted_at = nowIso;
+  });
+  costTargets.forEach((c) => {
+    c.deleted_at = nowIso;
   });
   return res.status(200).json({
     date: parsed.jalali,
-    archived_removed_count: targets.length,
-    message: 'گزارش روز مورد نظر با موفقیت حذف نرم شد.',
+    archived_removed_count: invoiceTargets.length,
+    archived_removed_costs_count: costTargets.length,
+    net_profit: 0,
+    message: 'گزارش و سود خالص روز مورد نظر با موفقیت صفر شد.',
   });
 });
 
