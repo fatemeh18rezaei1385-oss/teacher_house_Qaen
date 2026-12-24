@@ -1,4 +1,12 @@
+import crypto from 'node:crypto';
 import { testConnection } from '../db.js';
+import {
+  BASE_CATERING_ITEMS,
+  BASE_FOODS,
+  BASE_SUITES,
+  buildSuiteType,
+} from '../seeds/baseSeedData.js';
+import { DEFAULT_SETTINGS } from '../services/settingsService.js';
 
 const DB_CHECK_TTL_MS = 5000;
 let lastDbCheck = { checkedAt: 0, connected: false };
@@ -43,29 +51,77 @@ export function logDemoModeOnce() {
   if (!warnedDemoActive) {
     warnedDemoActive = true;
     console.warn(
-      '[DEMO] PostgreSQL is unavailable in development mode; running empty in-memory Demo store.'
+      '[DEMO] PostgreSQL is unavailable in development mode; running Demo store with base seed data only.'
     );
   }
 }
 
 /**
- * حافظه کاملاً خالی برای حالت Demo (بدون هیچ داده نمونه یا Mock).
- * تمام داده‌های ثبت‌شده توسط کاربر فقط در حافظه موقت سرور نگهداری می‌شوند و با ری‌استارت پاک می‌شوند.
+ * حافظه حالت Demo شامل فقط داده‌های پایه (۱۳ سوئیت، ۴ غذا، ۲ نوشیدنی، تنظیمات).
+ * تمام داده‌های تراکنشی/تستی (رزروها، سفارش‌ها، مراسم، هزینه‌ها، انبار، فاکتورها) خالی هستند.
+ * پس از نصب PostgreSQL همین داده‌های پایه از طریق backend/scripts/seed.js منتقل می‌شوند.
  */
 function createInitialStore() {
+  const nowIso = new Date().toISOString();
+
+  const suites = BASE_SUITES.map((s) => ({
+    id: s.id,
+    suite_number: s.id,
+    name: s.name,
+    suite_type: buildSuiteType(s.beds, s.bathLocation, s.isVip),
+    capacity: s.beds,
+    bath_location: s.bathLocation,
+    is_vip: s.isVip,
+    base_price: s.freeRate,
+    cultural_price: s.culturalRate,
+    cultural_discount: s.freeRate - s.culturalRate,
+    category: s.category,
+    description: s.description,
+    status: 'empty',
+    updated_at: nowIso,
+  }));
+
+  const foods = BASE_FOODS.map((f) => ({
+    id: crypto.randomUUID(),
+    slug: f.slug,
+    name: f.name,
+    price: f.price,
+    is_active: true,
+    created_at: nowIso,
+    updated_at: nowIso,
+  }));
+
+  const cateringItems = BASE_CATERING_ITEMS.map((c) => ({
+    id: crypto.randomUUID(),
+    slug: c.slug,
+    name: c.name,
+    price: c.price,
+    is_active: true,
+    created_at: nowIso,
+    updated_at: nowIso,
+  }));
+
+  const settings = DEFAULT_SETTINGS.map((item) => ({
+    key: item.key,
+    value: item.value,
+    description: item.description,
+    version: 1,
+    updated_at: nowIso,
+  }));
+
   return {
-    suites: [],
+    suites,
     reservations: [],
-    foods: [],
+    foods,
     foodOrders: [],
-    cateringItems: [],
+    cateringItems,
     cateringOrders: [],
     ceremonies: [],
     costs: [],
     inventoryItems: [],
     inventoryTransactions: [],
     invoices: [],
-    settings: [],
+    settings,
   };
 }
 
