@@ -308,7 +308,7 @@
         </div>
       </div>
     </div>
-    <p class="today-empty" id="todayEmpty" hidden>برنامه‌ای برای امروز ثبت نشده است.</p>
+    <p class="today-empty" id="todayEmpty" hidden>هیچ داده‌ای وجود ندارد — برای شروع، داده جدید ثبت کنید.</p>
   </section>
 
   <section aria-label="دسترسی سریع">
@@ -489,7 +489,7 @@
         ? ceremoniesRes.value
         : [];
 
-      const totalSuites = suites.length || 13;
+      const totalSuites = suites.length;
       const occupiedCount = suites.filter(function (s) { return s.status === 'occupied'; }).length;
       const cleaningCount = suites.filter(function (s) { return s.status === 'cleaning'; }).length;
 

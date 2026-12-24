@@ -233,6 +233,49 @@ router.get('/suites', requireRole('ADMIN', 'RECEPTION'), (req, res) => {
   return res.status(200).json(items);
 });
 
+router.post('/suites', requireRole('ADMIN'), (req, res, next) => {
+  const store = getDemoStore();
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+  const basePrice = Number(req.body?.base_price);
+  const culturalPrice = req.body?.cultural_price !== undefined ? Number(req.body.cultural_price) : basePrice;
+  const capacity = Number.parseInt(String(req.body?.capacity ?? 2), 10);
+
+  if (!name) return next(new AppError('نام سوئیت الزامی است.', 400, 'VALIDATION_ERROR'));
+  if (!Number.isFinite(basePrice) || basePrice < 0) {
+    return next(new AppError('نرخ پایه سوئیت باید عدد غیرمنفی باشد.', 400, 'VALIDATION_ERROR'));
+  }
+  if (!Number.isFinite(culturalPrice) || culturalPrice < 0 || culturalPrice > basePrice) {
+    return next(new AppError('نرخ فرهنگی باید بین ۰ و نرخ پایه باشد.', 400, 'VALIDATION_ERROR'));
+  }
+  if (!Number.isInteger(capacity) || capacity < 1) {
+    return next(new AppError('ظرفیت سوئیت باید عدد صحیح مثبت باشد.', 400, 'VALIDATION_ERROR'));
+  }
+
+  const nextId = store.suites.reduce((max, s) => Math.max(max, Number(s.id) || 0), 0) + 1;
+  const bathLocation = req.body?.bath_location === 'outside' ? 'outside' : 'inside';
+  const isVip = Boolean(req.body?.is_vip);
+  const nowIso = new Date().toISOString();
+
+  const suite = {
+    id: nextId,
+    suite_number: nextId,
+    name,
+    suite_type: `${capacity} خوابه ${bathLocation === 'outside' ? 'بیرون' : 'داخل'}${isVip ? ' (VIP)' : ''}`,
+    capacity,
+    bath_location: bathLocation,
+    is_vip: isVip,
+    base_price: Math.round(basePrice),
+    cultural_price: Math.round(culturalPrice),
+    cultural_discount: Math.round(basePrice - culturalPrice),
+    category: typeof req.body?.category === 'string' && req.body.category.trim() ? req.body.category.trim() : (isVip ? 'VIP' : 'متوسط'),
+    description: typeof req.body?.description === 'string' ? req.body.description.trim() : '',
+    status: 'empty',
+    updated_at: nowIso,
+  };
+  store.suites.push(suite);
+  return res.status(201).json(suite);
+});
+
 router.get('/suites/:id', requireRole('ADMIN', 'RECEPTION'), (req, res, next) => {
   const id = Number.parseInt(normalizeDigits(req.params.id), 10);
   const suite = getDemoStore().suites.find((s) => s.id === id);
