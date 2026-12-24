@@ -402,9 +402,14 @@
       return;
     }
 
+    if (!currentInvoices.length) {
+      showToast('برای این تاریخ گزارشی برای پاک کردن وجود ندارد.');
+      return;
+    }
+
     var ok = window.confirm(
       'آیا از پاک کردن گزارش تاریخ ' + faDigits(displayDate) +
-      ' مطمئن هستید؟ درآمد و هزینه‌های این روز حذف می‌شوند تا سود خالص صفر شود.'
+      ' مطمئن هستید؟ این عمل برای فاکتورهای این روز اعمال می‌شود.'
     );
     if (!ok) return;
 
@@ -412,7 +417,7 @@
       await KM.apiFetch('/api/reports/daily/' + encodeURIComponent(gregorianDate), {
         method: 'DELETE'
       });
-      showToast('گزارش و سود خالص این روز با موفقیت صفر شد.');
+      showToast('گزارش این روز با موفقیت پاک شد.');
       await render();
     } catch (e) {}
   });

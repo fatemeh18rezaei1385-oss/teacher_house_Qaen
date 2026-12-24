@@ -271,10 +271,7 @@
         <div class="stat-value" id="eventsStat">۰</div>
       </div>
       <div class="stat-card is-profit" id="netCard">
-        <div class="stat-head">
-          <div class="stat-label">سود خالص امروز</div>
-          <button type="button" class="btn-reset" id="resetNetProfitBtn" hidden>پاک کردن سود خالص امروز</button>
-        </div>
+        <div class="stat-label">سود خالص امروز</div>
         <div class="stat-value" id="netStat">۰ <small>تومان</small></div>
       </div>
     </div>
@@ -308,7 +305,7 @@
         </div>
       </div>
     </div>
-    <p class="today-empty" id="todayEmpty" hidden>هیچ داده‌ای وجود ندارد — برای شروع، داده جدید ثبت کنید.</p>
+    <p class="today-empty" id="todayEmpty" hidden>برنامه‌ای برای امروز ثبت نشده است.</p>
   </section>
 
   <section aria-label="دسترسی سریع">
@@ -450,14 +447,12 @@
       const settingsLink = document.querySelector('.btn-settings');
       const netCard = document.getElementById('netCard');
       const resetRevenueBtn = document.getElementById('resetRevenueBtn');
-      const resetNetProfitBtn = document.getElementById('resetNetProfitBtn');
       const checksBox = document.getElementById('checksBox');
 
       // اعمال محدودیت نمایش بر اساس نقش (RBAC)
       if (settingsLink) settingsLink.hidden = !isAdmin;
       if (netCard) netCard.hidden = !isAdmin;
       if (resetRevenueBtn) resetRevenueBtn.hidden = !isAdmin;
-      if (resetNetProfitBtn) resetNetProfitBtn.hidden = !isAdmin;
       if (checksBox) checksBox.hidden = true;
 
       const today = KM.todayJalali();
@@ -489,7 +484,7 @@
         ? ceremoniesRes.value
         : [];
 
-      const totalSuites = suites.length;
+      const totalSuites = suites.length || 13;
       const occupiedCount = suites.filter(function (s) { return s.status === 'occupied'; }).length;
       const cleaningCount = suites.filter(function (s) { return s.status === 'cleaning'; }).length;
 
@@ -600,52 +595,6 @@
           'درآمد روزانه به‌صورت خودکار از فاکتورهای تسویه‌شده در پایگاه داده محاسبه می‌شود.',
           'ok'
         );
-      });
-    }
-
-    const resetNetBtn = document.getElementById('resetNetProfitBtn');
-    if (resetNetBtn) {
-      let confirmTimer = null;
-      let awaitingConfirm = false;
-      const defaultLabel = 'پاک کردن سود خالص امروز';
-
-      const resetConfirmState = function () {
-        awaitingConfirm = false;
-        if (confirmTimer) {
-          clearTimeout(confirmTimer);
-          confirmTimer = null;
-        }
-        resetNetBtn.textContent = defaultLabel;
-      };
-
-      resetNetBtn.addEventListener('click', async function () {
-        if (!KM.isAdmin()) return;
-
-        if (!awaitingConfirm) {
-          awaitingConfirm = true;
-          resetNetBtn.textContent = 'تأیید پاک کردن؟';
-          confirmTimer = setTimeout(resetConfirmState, 4000);
-          return;
-        }
-
-        resetConfirmState();
-        resetNetBtn.disabled = true;
-        try {
-          const todayApi = KM.toEnglishDigits(KM.todayJalali());
-          const targetDate = KM.jalaliToGregorianIso(todayApi) || todayApi;
-          await KM.apiFetch('/api/reports/daily/' + encodeURIComponent(targetDate), {
-            method: 'DELETE',
-          });
-          KM.showToast('سود خالص امروز با موفقیت صفر شد.', 'ok');
-          await loadDashboard();
-        } catch (err) {
-          KM.showToast(
-            (err && err.message) || 'پاک کردن سود خالص امروز با خطا مواجه شد.',
-            'error'
-          );
-        } finally {
-          resetNetBtn.disabled = false;
-        }
       });
     }
 

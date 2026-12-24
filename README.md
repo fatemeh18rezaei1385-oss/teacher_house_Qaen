@@ -1,94 +1,153 @@
-# سامانه مدیریت خانه معلم قائن (`khane-moallem`)
+# خانه معلم — khane-moallem
 
-سامانه وب فارسی و راست‌به‌چپ (RTL) برای مدیریت یکپارچه **مرکز آموزشی رفاهی فرهنگیان قائن** شامل مدیریت ۱۳ سوئیت، رزروها، غذاها، مراسم، پذیرایی و نوشیدنی، هزینه‌ها، انبار، فاکتور یکپارچه و تسویه، گزارش‌های روزانه و تنظیمات نرخ‌ها.
+**سامانه مدیریت خانه معلم** یک وب‌اپلیکیشن تک‌کاربره برای ادمین یا پذیرش است. این سامانه رزرو و تقویم، سفارش پذیرایی، محاسبه فاکتور و اعمال تخفیف فرهنگی را برای یک مجموعه خانه معلم مدیریت می‌کند. مخاطبان محصول مشتریان خارجی نیستند؛ اطلاعات مهمان‌ها و رزروها توسط تنها مدیر/پذیرش ثبت می‌شود.
 
-| عنوان | مقدار |
+نام بسته و پروژه: `khane-moallem`
+
+## قابلیت‌های اصلی
+
+### رزرو سوئیت‌ها
+
+- مدیریت **۱۳ سوئیت** با ظرفیت‌های **۲، ۳ و ۴ تخته**.
+- سوئیت‌های ۲، ۳، ۴، ۵، ۸، ۹، ۱۰ و ۱۱: ۲ تخته.
+- سوئیت‌های ۱، ۶ و ۷: ۳ تخته VIP.
+- سوئیت‌های ۱۲ و ۱۳: ۴ تخته VIP.
+- سوئیت‌های ۴ و ۵: ۲ تخته با دستشویی بیرون.
+- دستشویی سایر سوئیت‌ها داخل است.
+- تقویم رزرو، ظرفیت، بازه اقامت، نرخ آزاد/فرهنگی و جلوگیری از تداخل رزرو برای هر سوئیت.
+- جزئیات مهمان و اطلاعات مراسم/اقامت به‌صورت داخلی توسط ادمین ثبت می‌شود.
+
+### رزرو سالن مراسم
+
+- مراسم **عقد، عروسی، ختم، تعزیه** و **جلسه اداری**.
+- انتخاب تاریخ، زمان شروع/پایان، ساعت، تعداد نفرات و بسته خدمات.
+- مراسم بدون غذا، مراسم با غذا و جلسه اداری.
+- جلوگیری از رزرو هم‌زمان سالن و تداخل زمانی.
+- شرایط پذیرایی، غذا، هزینه ساعتی و هزینه سرانه طبق `docs/PRD.md`.
+
+### سفارش غذا و نوشیدنی
+
+**غذا:**
+
+- چلوکباب
+- چلو مرغ
+- جوجه‌کباب
+- وزیری
+
+**نوشیدنی:**
+
+- نوشابه
+- آب معدنی
+
+سفارش‌ها می‌توانند به رزرو سوئیت یا سالن مراسم متصل شوند یا مستقل باشند. تعداد و قیمت هر آیتم ثبت می‌شود. تخفیف فرهنگی غذا **۱۰٪** است؛ موارد اعمال و ترکیب تخفیف‌ها در PRD مشخص شده است.
+
+### فاکتور خودکار
+
+- محاسبه جمع شب‌های سوئیت، هزینه سالن، هزینه سرانه، غذا، نوشیدنی و سایر آیتم‌ها.
+- اعمال تخفیف فرهنگی سوئیت، غذا و مراسم برای مهمان فرهنگی.
+- نمایش جزئیات هر آیتم، تخفیف‌ها و مبلغ نهایی.
+- ذخیره snapshot قیمت در فاکتور تا تغییر قیمت‌گذاری آینده روی فاکتورهای قبلی اثر نگذارد.
+- خروجی قابل چاپ/PDF برای پذیرش؛ پرداخت آنلاین خارج از حوزه نسخه اولیه است.
+
+نرخ‌ها، قواعد تخفیف، نگاشت کامل ۱۳ سوئیت و شرایط سالن در [`docs/PRD.md`](docs/PRD.md) آمده است.
+
+## نقش‌ها و دسترسی
+
+- فقط یک نقش: **Admin / ادمین یا پذیرش**.
+- فقط یک کاربر معتبر؛ ثبت‌نام عمومی، چندکاربری، نقش مشتری، دونده یا کارمند چندسطحی ندارد.
+- ورود با نام کاربری و رمز عبور.
+- `standalone/register.html` ثبت‌نام نیست؛ به صفحه **فراموشی رمز** تبدیل شده است. نام فایل قدیمی برای سازگاری حفظ شده است.
+- برای امنیت، در محصول نهایی session امن HTTP-only، rate limiting، CSRF، اعتبارسنجی سمت سرور و audit log پیاده‌سازی می‌شود.
+
+## زیرساخت فنی
+
+| بخش | فناوری |
 |---|---|
-| **نام دانشجو** | فاطمه رضایی |
-| **شماره دانشجویی** | `4051180013` |
-| **استاد راهنما** | آقای بنایی |
-| **وضعیت فعلی** | پروتوتایپ کامل رابط کاربری (`HTML/CSS/JS` + `localStorage`) با سرور Express + مجموعه کامل مستندات مهندسی و اسکیمای PostgreSQL |
+| Frontend | **Next.js** + React + TypeScript + RTL فارسی |
+| Backend | **Node.js** + Next.js Route Handlers یا سرویس API مجزا روی Node.js |
+| Database | **PostgreSQL** |
+| Validation | schema validation سمت کلاینت و سرور |
+| Testing | Unit + Integration + E2E + Concurrency + Regression |
+| Deployment | Node.js LTS؛ PostgreSQL؛ reverse proxy/TLS در تولید |
 
----
+معماری پیشنهادی مونولیت ماژولار، مرزهای دامنه، جداول داده، APIها و invariantها در [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) آمده است. وظایف مرحله‌بندی‌شده **Database → Backend → Frontend → Test** در [`Task-List.md`](Task-List.md) قرار دارد. قواعد توسعه در [`AGENTS.md`](AGENTS.md) است.
 
-## فهرست مستندات پروژه
-
-| سند | توضیح |
-|---|---|
-| [`docs/SRS.md`](docs/SRS.md) | سند نیازمندی‌های نرم‌افزار (مسئله، نقش‌ها، `TH-01` تا `TH-40`، قواعد قیمت‌گذاری دقیق، نیازمندی‌های غیرکارکردی و پشته فنی) |
-| [`docs/dashboard-specification.md`](docs/dashboard-specification.md) | مشخصات کامل ۱۱ صفحه، منوها و زیرمنوهای هر نقش، جدول‌ها، فیلترها، فرم‌ها و وضعیت‌های `Loading/Empty/Error` |
-| [`docs/user-journey.md`](docs/user-journey.md) | نمودارهای Mermaid مسیر کاربری مدیر و پذیرش، Sequence Diagram چرخه رزرو، Flowchart خطاها و State Diagram وضعیت‌ها |
-| [`DATABASE-DESIGN.md`](DATABASE-DESIGN.md) | طراحی ۱۶ جدول PostgreSQL، کلیدها، ایندکس‌ها، قیدهای `EXCLUDE` (`btree_gist`) و نمودار ERD |
-| [`backend/schema.sql`](backend/schema.sql) | اسکریپت DDL کامل و قابل اجرا در PostgreSQL همراه با تریگرهای `updated_at` و seed امن (بدون رمز عبور هاردکد) |
-| [`docs/role-permission-matrix.md`](docs/role-permission-matrix.md) | ماتریس دسترسی RBAC برای `ADMIN` و `RECEPTION`، اصل Default Deny، مالکیت داده، Audit Log و محافظت از آخرین مدیر |
-| [`docs/API-DOCUMENTATION.md`](docs/API-DOCUMENTATION.md) | مستندات ۱۲ گروه API با پارامترها، نمونه Request/Response، کدهای وضعیت HTTP و قالب استاندارد خطا |
-| [`docs/test-plan.md`](docs/test-plan.md) | برنامه جامع تست (کارکردی، RBAC، Playwright E2E، Backend/PostgreSQL و امنیتی) |
-| [`docs/deployment-and-ci-cd.md`](docs/deployment-and-ci-cd.md) | راهنمای استقرار، متغیرهای محیطی، Nginx/HTTPS، پشتیبان‌گیری PostgreSQL و پایپ‌لاین GitHub Actions |
-
----
-
-## ساختار پوشه‌ها
+## ساختار فعلی قالب
 
 ```text
-.
-├── server.js                          # سرور Express برای ارائه پروتوتایپ روی پورت 3000
-├── package.json                       # اسکریپت‌ها و وابستگی‌های ریشه
-├── metadata.json                      # مشخصات برنامه
-├── DATABASE-DESIGN.md                 # مستندات طراحی پایگاه داده PostgreSQL
-├── backend/
-│   └── schema.sql                     # اسکریپت DDL کامل ۱۶ جدول PostgreSQL
-├── docs/                              # مستندات تحلیلی، طراحی، API، تست و استقرار
+khane-moallem/
+├── AGENTS.md
+├── README.md
+├── Task-List.md
+├── package.json
+├── docs/
+│   ├── PRD.md
 │   ├── SRS.md
-│   ├── dashboard-specification.md
-│   ├── user-journey.md
-│   ├── role-permission-matrix.md
-│   ├── API-DOCUMENTATION.md
-│   ├── test-plan.md
-│   └── deployment-and-ci-cd.md
-└── standalone/                        # فایل‌های HTML/CSS/JS فعلی (دست‌نخورده)
+│   ├── ARCHITECTURE.md
+│   ├── ROADMAP.md
+│   ├── adr/
+│   └── templates/
+└── standalone/
+    ├── login.html       # خانه معلم / ورود به پنل مدیریت
+    ├── register.html    # فراموشی رمز (نام فایل قدیمی حفظ شده)
+    └── fonts/
 ```
 
----
+این snapshot قالب شامل مستندات و prototypeهای standalone است؛ اپلیکیشن Next.js و migrationهای PostgreSQL هنوز scaffold/پیاده‌سازی نشده‌اند. `package.json` نام پروژه و metadata اولیه را دارد و ادعای اجرایی بودن اپلیکیشن کامل نیست.
 
-## اجرای محلی پروتوتایپ
+## اجرای prototypeهای standalone فعلی
 
-```bash
+صفحه ورود را مستقیم در مرورگر باز کنید:
+
+```powershell
+Start-Process .\standalone\login.html
+```
+
+در Windows می‌توانید `standalone/login.html` را مستقیم بکشید و داخل مرورگر رها کنید. صفحه فراموشی رمز از `standalone/register.html` لینک شده است. در prototype ورود، اعتبارسنجی محلی انجام می‌شود و اطلاعات به سرور ارسال نمی‌شود؛ حساب تستی `admin / 1234` فقط برای نمایش این prototype است و برای محصول نهایی نباید استفاده شود.
+
+## اجرای اپلیکیشن Next.js + PostgreSQL (پس از scaffold و پیاده‌سازی)
+
+پیش‌نیازها: **Node.js LTS**، **PostgreSQL** و npm. در snapshot فعلی دستورهای `db:*` و اسکریپت `dev` هنوز اضافه نشده‌اند.
+
+```powershell
+# پس از انتقال قالب به پوشه khane-moallem و scaffold اپلیکیشن Next.js
+cd khane-moallem
+Copy-Item .env.example .env       # اگر .env.example با scaffold اضافه شد
 npm install
-npm start
-```
-
-سپس آدرس `http://localhost:3000` را در مرورگر باز کنید.
-
-> **یادداشت:** پروتوتایپ فعلی در مسیر `standalone/` بدون تغییر ظاهری حفظ شده است و داده‌ها را به‌صورت موقت در `localStorage` مرورگر نگهداری می‌کند. برای پیاده‌سازی نسخه تولید، مطابق [`DATABASE-DESIGN.md`](DATABASE-DESIGN.md)، [`docs/API-DOCUMENTATION.md`](docs/API-DOCUMENTATION.md) و [`docs/deployment-and-ci-cd.md`](docs/deployment-and-ci-cd.md) به PostgreSQL و بک‌اند احرازهویت‌شده (JWT + `bcrypt`) متصل خواهد شد.
-
----
-
-## حالت Demo (اجرای محلی بدون PostgreSQL)
-
-برای مشاهده داشبورد و تست تمام بخش‌های API بدون نصب PostgreSQL، سرور به‌صورت خودکار در حالت **Demo** اجرا می‌شود مشروط بر اینکه:
-
-1. `NODE_ENV=development` تنظیم شده باشد (در `production` به‌طور کامل غیرفعال است).
-2. `DATABASE_URL` تنظیم نشده باشد یا اتصال به PostgreSQL برقرار نشود.
-
-### نحوه فعال‌سازی و ورود
-
-در فایل `.env` ریشه پروژه مقادیر زیر را (بدون commit کردن رمز واقعی) تنظیم کنید:
-
-```env
-NODE_ENV=development
-DEV_FALLBACK_ADMIN_USERNAME=your_demo_user
-DEV_FALLBACK_ADMIN_PASSWORD=your_strong_demo_password
-```
-
-سپس سرور را اجرا کنید:
-
-```bash
+npm run db:migrate
+npm run db:seed                   # seed سوئیت‌ها، قیمت‌ها و admin
 npm run dev
 ```
 
-- وضعیت سلامت `GET /api/health` در این حالت فیلد `"mode": "demo"` را برمی‌گرداند و پاسخ‌های API هدر `X-Demo-Mode: true` دارند.
-- تمام گروه‌های API (۱۳ سوئیت، رزروها، ۴ غذای نمونه، ۲ نوشیدنی، مراسم، هزینه‌ها، انبار، فاکتورها، گزارش‌ها و تنظیمات) با داده‌های نمونه در حافظه (`in-memory`) و پشتیبانی کامل از `POST` / `PUT` / `DELETE` فعال هستند.
-- با راه‌اندازی مجدد سرور، داده‌های Demo به حالت اولیه بازمی‌گردند.
-- احراز هویت JWT و بررسی نقش‌ها (RBAC) در حالت Demo هم کاملاً فعال است.
-- به محض تنظیم `DATABASE_URL` معتبر و برقراری اتصال به PostgreSQL، حالت Demo **به‌صورت خودکار غیرفعال** می‌شود و هیچ داده‌ای از حافظه Demo به پایگاه داده واقعی منتقل نمی‌شود.
+نمونه `DATABASE_URL`:
 
+```text
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/khane_moallem
+```
+
+دستورهای تولید (پس از پیاده‌سازی):
+
+```powershell
+npm run build
+npm run start
+npm test
+npm run lint
+```
+
+رمز واقعی admin، connection string و secrets را commit نکنید. `.env.example` باید فقط مقادیر نمونه بدون secret واقعی داشته باشد.
+
+## اسناد
+
+- [`docs/PRD.md`](docs/PRD.md): چشم‌انداز، scope، نقش‌ها، user journeys، نیازمندی‌ها، قیمت‌گذاری، تخفیف‌ها، محاسبه فاکتور، قواعد رزرو، NFRها، acceptance criteria و سؤال‌های باز.
+- [`docs/SRS.md`](docs/SRS.md): نیازمندی‌های نرم‌افزاری هم‌راستا با PRD.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): معماری Next.js/Node.js/PostgreSQL.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md): نقشه راه.
+- [`docs/adr/`](docs/adr/): تصمیم‌های معماری.
+- [`docs/templates/`](docs/templates/): قالب‌های SPEC/PLAN/ADR.
+
+## خارج از حوزه
+
+- ثبت‌نام مشتری و چندکاربری.
+- پرداخت آنلاین، درگاه بانکی و محاسبه مالیات مگر با تصمیم جدید.
+- CRM، اپلیکیشن موبایل، channel manager و رزرو آنلاین مشتری.
+- مدیریت پرسنل، حقوق و انبار؛ مگر اینکه در PRD بعداً اضافه شود.
