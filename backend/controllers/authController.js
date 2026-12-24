@@ -4,6 +4,16 @@ import { hashPassword, verifyPassword } from '../utils/bcrypt.js';
 import { signToken, verifyToken } from '../utils/jwt.js';
 
 const INVALID_CREDENTIALS_MESSAGE = 'نام کاربری یا رمز عبور اشتباه است';
+const DB_UNAVAILABLE_CODES = new Set([
+  'DB_NOT_CONFIGURED',
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'ETIMEDOUT',
+  'ECONNRESET',
+  '57P03',
+]);
+
+export const DEV_FALLBACK_USER_ID = '00000000-0000-0000-0000-000000000000';
 
 // هش ساختگی برای یکسان‌سازی زمان پاسخ در نبود نام کاربری (بدون هیچ رمز ثابت در کد)
 let dummyHashPromise = null;
@@ -12,6 +22,107 @@ function getDummyHash() {
     dummyHashPromise = hashPassword('__nonexistent_user_timing_guard__');
   }
   return dummyHashPromise;
+}
+
+// کش هش رمز عبور آزمایشی خوانده‌شده از متغیر محیطی (بدون ذخیره رمز در کد)
+let cachedFallbackConfig = null;
+let warnedDevFallback = false;
+
+export function isDatabaseUnavailableError(err) {
+  return Boolean(err?.code && DB_UNAVAILABLE_CODES.has(err.code));
+}
+
+export function getDevFallbackConfig() {
+  if (process.env.NODE_ENV === 'production') {
+    return null;
+  }
+
+  const password = process.env.DEV_FALLBACK_ADMIN_PASSWORD || '';
+  if (!password) {
+    return null;
+  }
+
+  const username = (
+    process.env.DEV_FALLBACK_ADMIN_USERNAME ||
+    process.env.INITIAL_ADMIN_USERNAME ||
+    'admin'
+  ).trim();
+  if (!username) {
+    return null;
+  }
+
+  const fullName = (
+    process.env.INITIAL_ADMIN_FULL_NAME || 'کاربر آزمایشی موقت'
+  ).trim();
+
+  if (
+    !cachedFallbackConfig ||
+    cachedFallbackConfig.username !== username ||
+    cachedFallbackConfig.password !== password
+  ) {
+    cachedFallbackConfig = {
+      id: DEV_FALLBACK_USER_ID,
+      username,
+      full_name: fullName,
+      role: 'ADMIN',
+      password,
+      hashPromise: hashPassword(password),
+    };
+  }
+
+  return cachedFallbackConfig;
+}
+
+async function handleDevFallbackLogin(req, res, username, rawPassword) {
+  const fallback = getDevFallbackConfig();
+  if (!fallback) {
+    return res.status(503).json({
+      error: 'SERVICE_UNAVAILABLE',
+      statusCode: 503,
+      message:
+        'اتصال به پایگاه داده هنوز پیکربندی نشده است. برای تست موقت، متغیر DEV_FALLBACK_ADMIN_PASSWORD را در فایل .env تنظیم کنید.',
+    });
+  }
+
+  if (!warnedDevFallback) {
+    warnedDevFallback = true;
+    console.warn(
+      '[AUTH][DEV-FALLBACK] PostgreSQL is unavailable; using temporary in-memory login from env vars.'
+    );
+  }
+
+  const hashToCompare =
+    username === fallback.username
+      ? await fallback.hashPromise
+      : await getDummyHash();
+  const passwordMatches = await verifyPassword(rawPassword, hashToCompare);
+
+  if (username !== fallback.username || !passwordMatches) {
+    return res.status(401).json({
+      error: 'UNAUTHORIZED',
+      statusCode: 401,
+      message: INVALID_CREDENTIALS_MESSAGE,
+    });
+  }
+
+  const token = signToken({
+    sub: fallback.id,
+    username: fallback.username,
+    full_name: fallback.full_name,
+    role: fallback.role,
+    dev_fallback: true,
+  });
+
+  return res.status(200).json({
+    token,
+    mode: 'dev_fallback',
+    user: {
+      id: fallback.id,
+      username: fallback.username,
+      full_name: fallback.full_name,
+      role: fallback.role,
+    },
+  });
 }
 
 function getSafeIp(req) {
@@ -69,13 +180,22 @@ export async function login(req, res, next) {
 
     const username = rawUsername.trim();
 
-    const { rows } = await query(
-      `SELECT id, username, password_hash, full_name, role, is_active
-       FROM users
-       WHERE username = $1
-       LIMIT 1`,
-      [username]
-    );
+    let rows;
+    try {
+      const result = await query(
+        `SELECT id, username, password_hash, full_name, role, is_active
+         FROM users
+         WHERE username = $1
+         LIMIT 1`,
+        [username]
+      );
+      rows = result.rows;
+    } catch (dbErr) {
+      if (isDatabaseUnavailableError(dbErr)) {
+        return handleDevFallbackLogin(req, res, username, rawPassword);
+      }
+      throw dbErr;
+    }
 
     const user = rows[0];
     const hashToCompare = user?.password_hash || (await getDummyHash());
@@ -158,7 +278,7 @@ export async function logout(req, res) {
     if (token) {
       try {
         const decoded = verifyToken(token);
-        if (decoded?.sub) {
+        if (decoded?.sub && !decoded.dev_fallback) {
           await writeAuditLog({
             req,
             actorUserId: decoded.sub,
@@ -183,6 +303,16 @@ export async function logout(req, res) {
  */
 export async function getMe(req, res, next) {
   try {
+    if (req.user?.dev_fallback) {
+      return res.status(200).json({
+        id: req.user.id,
+        username: req.user.username,
+        full_name: req.user.full_name,
+        role: req.user.role,
+        mode: 'dev_fallback',
+      });
+    }
+
     const { rows } = await query(
       `SELECT id, username, full_name, role
        FROM users

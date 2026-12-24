@@ -1,4 +1,9 @@
-import { query } from '../db.js';
+import {
+  DEV_FALLBACK_USER_ID,
+  getDevFallbackConfig,
+  isDatabaseUnavailableError,
+} from '../controllers/authController.js';
+import { query, testConnection } from '../db.js';
 import { verifyToken } from '../utils/jwt.js';
 
 /**
@@ -53,6 +58,36 @@ export async function requireAuth(req, res, next) {
     });
   }
 
+  if (decoded.dev_fallback === true) {
+    const fallback = getDevFallbackConfig();
+    if (!fallback || decoded.sub !== DEV_FALLBACK_USER_ID) {
+      return res.status(401).json({
+        error: 'UNAUTHORIZED',
+        statusCode: 401,
+        message: 'توکن آزمایشی موقت نامعتبر است.',
+      });
+    }
+
+    // اگر پایگاه داده متصل شده باشد، توکن موقت نباید احراز هویت واقعی را دور بزند
+    const dbStatus = await testConnection();
+    if (dbStatus.connected) {
+      return res.status(401).json({
+        error: 'UNAUTHORIZED',
+        statusCode: 401,
+        message: 'پایگاه داده متصل است؛ لطفاً با حساب کاربری واقعی وارد شوید.',
+      });
+    }
+
+    req.user = {
+      id: fallback.id,
+      username: fallback.username,
+      full_name: fallback.full_name,
+      role: fallback.role,
+      dev_fallback: true,
+    };
+    return next();
+  }
+
   try {
     const { rows } = await query(
       `SELECT id, username, full_name, role, is_active
@@ -80,6 +115,13 @@ export async function requireAuth(req, res, next) {
 
     return next();
   } catch (err) {
+    if (isDatabaseUnavailableError(err)) {
+      return res.status(503).json({
+        error: 'SERVICE_UNAVAILABLE',
+        statusCode: 503,
+        message: 'اتصال به پایگاه داده هنوز پیکربندی نشده است.',
+      });
+    }
     return next(err);
   }
 }
